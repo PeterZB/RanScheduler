@@ -1,0 +1,158 @@
+syntax = "proto3";
+
+option csharp_namespace = "RanScheduler.Starter.Admin";
+
+package ranscheduler.admin;
+
+service AdminService {
+    rpc GetStatus(Empty) returns (EngineStatus);
+    rpc StopEngine(StopRequest) returns (ActionResult);
+    rpc GetNodes(Empty) returns (NodeList);
+    rpc GetNodeDetails(NodeIdRequest) returns (NodeDetails);
+    rpc GetJobs(Empty) returns (JobList);
+    rpc GetJobHistory(JobIdRequest) returns (JobHistory);
+    rpc StreamLogs(LogStreamRequest) returns (stream LogEntry);
+    rpc GetSystemMetrics(Empty) returns (SystemMetrics);
+    rpc TriggerJob(JobIdRequest) returns (ActionResult);
+    rpc AddJob(AddJobRequest) returns (AddJobResult);
+    rpc RemoveJob(JobIdRequest) returns (ActionResult);
+}
+
+message Empty {}
+
+message StopRequest {
+    bool force = 1;
+}
+
+message ActionResult {
+    bool success = 1;
+    string message = 2;
+}
+
+// 新增任务。job_type 决定哪些字段必填：
+//   "Memory" 内存任务（进程内执行、重启即消失）：name + cron；
+//   "Dll"    程序集入口：再加 assembly_name 与 handler_name（Namespace.Type::Method）；
+//   "Http"   远程调用：再加 http_url（可选 http_method / http_headers / http_body / 认证字段）。
+message AddJobRequest {
+    string job_type = 1;
+    string name = 2;
+    string cron = 3;
+    string description = 4;
+    string assembly_name = 5;
+    string handler_name = 6;
+    string http_url = 7;
+    string http_method = 8;
+    string http_headers = 9;
+    string http_body = 10;
+    // 0=None 1=Basic 2=Bearer 3=ApiKey 4=OAuth2
+    int32 http_auth_type = 11;
+    string http_auth_username = 12;
+    string http_auth_secret = 13;
+    bool is_active = 14;
+    // 只允许在这些节点上执行（逗号分隔）；留空表示任意节点
+    string allowed_nodes = 15;
+    int32 max_retry = 16;
+    // 0=Once 1=Cron；默认按 Cron
+    int32 run_type = 17;
+}
+
+message AddJobResult {
+    bool success = 1;
+    string message = 2;
+    int64 job_id = 3;
+}
+
+message EngineStatus {
+    string node_id = 1;
+    string node_role = 2;
+    string engine_state = 3;
+    int64 uptime_seconds = 4;
+    int32 running_jobs = 5;
+    int32 total_jobs = 6;
+    string version = 7;
+}
+
+message NodeList {
+    repeated NodeInfo nodes = 1;
+}
+
+message NodeInfo {
+    string node_id = 1;
+    string node_address = 2;
+    string role = 3;
+    string status = 4;
+    int64 last_heartbeat = 5;
+    int32 task_count = 6;
+}
+
+message NodeIdRequest {
+    string node_id = 1;
+}
+
+message NodeDetails {
+    string node_id = 1;
+    string node_address = 2;
+    string role = 3;
+    string status = 4;
+    int64 last_heartbeat = 5;
+    int32 task_count = 6;
+    int32 assigned_jobs = 7;
+    double cpu_percent = 8;
+    double memory_mb = 9;
+}
+
+message JobList {
+    repeated JobInfo jobs = 1;
+}
+
+message JobInfo {
+    int64 job_id = 1;
+    string job_name = 2;
+    string job_type = 3;
+    string status = 4;
+    string next_trigger = 5;
+    int32 retry_count = 6;
+}
+
+message JobIdRequest {
+    int64 job_id = 1;
+}
+
+message JobHistory {
+    int64 job_id = 1;
+    string job_name = 2;
+    repeated ExecutionRecord executions = 3;
+}
+
+message ExecutionRecord {
+    int64 timestamp = 1;
+    string status = 2;
+    string node_id = 3;
+    int64 execution_time_ms = 4;
+    string log = 5;
+}
+
+message LogStreamRequest {
+    string node_id = 1;
+    string log_level = 2;
+    int32 tail_lines = 3;
+}
+
+message LogEntry {
+    int64 timestamp = 1;
+    string level = 2;
+    string message = 3;
+    string node_id = 4;
+    int64 job_id = 5;
+    // 引擎日志缓冲区里的自增序号：客户端据此判断"这条我收过没有"。
+    // 只看条数是不可靠的——缓冲区满员后条目从头部丢，窗口会滑动。
+    int64 sequence = 6;
+}
+
+message SystemMetrics {
+    double cpu_percent = 1;
+    double memory_mb = 2;
+    double memory_percent = 3;
+    int32 thread_count = 4;
+    int64 total_executions = 5;
+}

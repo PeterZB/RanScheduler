@@ -1,0 +1,12 @@
+# 镜像只需要源码与项目文件；本地产物与依赖不要进构建上下文
+**/bin
+**/obj
+**/node_modules
+**/dist
+**/dist-cjs
+**/artifacts
+**/.git
+**/.vs
+**/.vscode
+logs
+dll-store

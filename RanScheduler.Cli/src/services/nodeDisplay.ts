@@ -1,0 +1,97 @@
+/**
+ * 把"本地发现的节点"与"Admin gRPC 返回的引擎状态"合并成展示用模型。
+ *
+ * 两个来源的 id 不是一回事：
+ *   - 本地发现（`logs/*.pid`）：id 来自 pid 文件名；旧版 `rs start` 用配置文件名当节点名，
+ *     于是 `config/cluster.yaml` 启动的节点会被显示成 "cluster"；
+ *   - 引擎状态（GetStatus）：`node_id` 才是集群配置里真正的 `cluster.node_id`（如 node-01）。
+ *
+ * 展示一律以引擎自报的 `node_id` 为准；端口按"Admin 端口 = 节点端口 + 1000"反推，
+ * 因为本地发现记录里只有 adminPort。这样 monitor 里不会再出现文件名冒充节点名、
+ * 以及 `Port:` 空白的问题。
+ */
+
+export interface DiscoveredNodeLike {
+  nodeId: string;
+  pid: number;
+  adminPort: number;
+  configFile?: string;
+}
+
+export interface AdminStatusLike {
+  node_id?: string;
+  node_role?: string;
+  engine_state?: string;
+  uptime_seconds?: number | string;
+  running_jobs?: number | string;
+  total_jobs?: number | string;
+  version?: string;
+}
+
+export interface DisplayNode {
+  nodeId: string;
+  pid: number;
+  adminPort: number;
+  /** 节点业务端口 = adminPort - 1000 */
+  port: number;
+  nodeRole: string;
+  engineState: string;
+  uptimeSeconds: number;
+  runningJobs: number;
+  totalJobs: number;
+  /** 'Running' | 'Offline'，供 NodePanel 上色使用 */
+  status: 'Running' | 'Offline';
+  version?: string;
+  error?: string;
+}
+
+function toNumber(value: unknown): number {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value;
+  }
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  return 0;
+}
+
+/** 节点业务端口：引擎约定 Admin 端口 = 节点端口 + 1000。 */
+function nodePortFromAdmin(adminPort: number): number {
+  return adminPort > 1000 ? adminPort - 1000 : adminPort;
+}
+
+/** 在线节点：用引擎自报的 node_id/角色/任务数覆盖本地发现的临时 id。 */
+export function mergeNodeStatus(discovered: DiscoveredNodeLike, status: AdminStatusLike): DisplayNode {
+  const reportedId = typeof status?.node_id === 'string' ? status.node_id.trim() : '';
+  return {
+    nodeId: reportedId || discovered.nodeId,
+    pid: discovered.pid,
+    adminPort: discovered.adminPort,
+    port: nodePortFromAdmin(discovered.adminPort),
+    nodeRole: status?.node_role || 'Unknown',
+    engineState: status?.engine_state || 'Unknown',
+    uptimeSeconds: toNumber(status?.uptime_seconds),
+    runningJobs: toNumber(status?.running_jobs),
+    totalJobs: toNumber(status?.total_jobs),
+    status: 'Running',
+    version: status?.version,
+  };
+}
+
+/** 离线节点：gRPC 连不上时保留本地发现信息，状态明确标 Offline 并带上错误。 */
+export function offlineNode(discovered: DiscoveredNodeLike, error?: string): DisplayNode {
+  return {
+    nodeId: discovered.nodeId,
+    pid: discovered.pid,
+    adminPort: discovered.adminPort,
+    port: nodePortFromAdmin(discovered.adminPort),
+    nodeRole: 'Unknown',
+    engineState: 'Offline',
+    uptimeSeconds: 0,
+    runningJobs: 0,
+    totalJobs: 0,
+    status: 'Offline',
+    error,
+  };
+}

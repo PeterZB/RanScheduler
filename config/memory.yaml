@@ -1,0 +1,11 @@
+mode: 0
+cluster:
+  node_address: localhost:5001
+job:
+  max_concurrency: 100
+  time_out: 300
+  dead_lock_detection: 600
+  retry:
+    retries: 3
+    delay: 10
+    exponential_backoff: false

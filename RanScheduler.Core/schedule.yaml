@@ -1,0 +1,26 @@
+mode: 2  # 0=memory, 1=single db, 2=distributed
+
+cluster:
+  node_id: "node-01"
+  node_address: "192.168.1.10:5000"
+  nodes:
+    - "192.168.1.10:5001"
+    - "192.168.1.11:5002" 
+    - "192.168.1.12:5003"
+  heartbeat_interval: 5
+  election_timeout: 30
+  distribution_strategy: "LeastTasks"
+
+db:
+  log_enabled: false
+  type: MySql
+  conn_str: "Server=localhost;Port=3306;Database=ran;Uid=root;Pwd=xxx;Pooling=true;Min Pool Size=1;Max Pool Size=100;"
+
+job:
+  max_concurrency: 100
+  time_out: 300
+  dead_lock_detection: 600
+  retry: 
+    retries: 3
+    delay: 10
+    exponential_backoff: false

@@ -1,0 +1,20 @@
+# compose 用的引擎配置模板：__DB_PASSWORD__ 由 entrypoint 从 RANSCHEDULER_DB_PASSWORD 替换。
+# 这里只保留单机数据库模式（mode: 1）需要的段；分布式与其它模式请参考 config/schedule.example.yaml。
+mode: 1
+
+db:
+  type: MySql
+  conn_str: "server=mysql;port=3306;database=ran;user=root;password=__DB_PASSWORD__;charset=utf8mb4;"
+
+job:
+  max_concurrency: 20
+  time_out: 300
+  dead_lock_detection: 600
+  assignment_retention_days: 30
+  log_retention_days: 30
+  cleanup_interval_hours: 6
+  cleanup_batch_size: 1000
+  retry:
+    retries: 3
+    delay: 10
+    exponential_backoff: true

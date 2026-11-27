@@ -1,0 +1,98 @@
+syntax = "proto3";
+
+option csharp_namespace = "RanScheduler.Core.Cluster";
+
+package ranscheduler.cluster;
+
+service ClusterNodeService {
+    rpc RegisterWorker(WorkerInfo) returns (RegistrationResult);
+    rpc Heartbeat(HeartbeatRequest) returns (HeartbeatResponse);
+    rpc AssignJob(JobAssignment) returns (AssignmentAck);
+    rpc ReportJobStatus(JobStatusReport) returns (StatusAck);
+    // DLL 文件传输
+    rpc DownloadDll(DllDownloadRequest) returns (stream DllDownloadChunk);
+    rpc GetDllInfo(DllInfoRequest) returns (DllInfoResponse);
+}
+
+message WorkerInfo {
+    string node_id = 1;
+    string node_address = 2;
+    int32 task_count = 3;
+    map<string, string> metrics = 4;
+}
+
+message RegistrationResult {
+    bool success = 1;
+    string message = 2;
+    string leader_address = 3;
+}
+
+message HeartbeatRequest {
+    string node_id = 1;
+    int32 task_count = 2;
+    map<string, string> metrics = 3;
+}
+
+message HeartbeatResponse {
+    bool accepted = 1;
+    string leader_node_id = 2;
+}
+
+message JobAssignment {
+    int64 job_id = 1;
+    string job_name = 2;
+    string job_cron = 3;
+    bytes job_payload = 4;
+    int32 retry_count = 5;
+}
+
+message AssignmentAck {
+    bool accepted = 1;
+    string message = 2;
+}
+
+message JobStatusReport {
+    int64 job_id = 1;
+    string node_id = 2;
+    JobExecutionStatus status = 3;
+    string message = 4;
+    int64 execution_time_ms = 5;
+}
+
+enum JobExecutionStatus {
+    UNKNOWN = 0;      // Default/unset state
+    SUCCESS = 1;
+    FAILED = 2;
+    CANCELLED = 3;
+}
+
+message StatusAck {
+    bool received = 1;
+}
+
+// DLL 文件传输消息
+message DllDownloadRequest {
+    string assembly_name = 1;
+    string file_hash = 2;
+    string requester_node_id = 3;
+}
+
+message DllDownloadChunk {
+    bytes data = 1;
+    int32 chunk_index = 2;
+    bool is_last = 3;
+    string error_message = 4;
+}
+
+message DllInfoRequest {
+    string assembly_name = 1;
+    // 要查询的具体版本（内容哈希）；留空表示"当前对外提供的那一份"
+    string file_hash = 2;
+}
+
+message DllInfoResponse {
+    bool exists = 1;
+    string file_hash = 2;
+    int64 file_size = 3;
+    string error_message = 4;
+}

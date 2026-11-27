@@ -1,0 +1,16 @@
+<Project>
+
+  <!--
+    仓库级构建元数据：版本、作者、许可证、打包标签与托管地址集中在这里，
+    各库项目只补自己的 PackageId 与 Description。
+  -->
+  <PropertyGroup>
+    <Version>0.2.0</Version>
+    <Authors>RanScheduler contributors</Authors>
+    <PackageLicenseExpression>LGPL-3.0-or-later</PackageLicenseExpression>
+    <PackageTags>scheduler;job-scheduler;cron;distributed;dotnet</PackageTags>
+    <RepositoryType>git</RepositoryType>
+    <RepositoryUrl>https://github.com/PeterZB/RanScheduler</RepositoryUrl>
+  </PropertyGroup>
+
+</Project>

@@ -1,0 +1,50 @@
+{
+  "name": "ranscheduler-cli",
+  "version": "0.2.0",
+  "description": "RanScheduler CLI - Interactive terminal UI for managing distributed job scheduler",
+  "license": "LGPL-3.0-or-later",
+  "type": "module",
+  "main": "dist/cli.js",
+  "bin": {
+    "rs": "dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsup",
+    "link": "npm link",
+    "rs": "node dist/cli.js",
+    "dev": "tsx src/cli.tsx",
+    "test": "node --import tsx --test \"test/unit/**/*.test.ts\" \"test/e2e/**/*.test.ts\"",
+    "test:unit": "node --import tsx --test \"test/unit/**/*.test.ts\"",
+    "test:e2e": "node --import tsx --test \"test/e2e/**/*.test.ts\"",
+    "test:real": "powershell -NoProfile -ExecutionPolicy Bypass -File ../scripts/test-cli-engine.ps1",
+    "pkg": "pkg dist/cli.js --targets node22-win-x64 --output bin/rs.exe --fallback-to-source",
+    "bundle": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-bundle.ps1"
+  },
+  "dependencies": {
+    "@grpc/grpc-js": "^1.12.0",
+    "@grpc/proto-loader": "^0.7.13",
+    "ink": "^4.4.1",
+    "ink-select-input": "^5.0.0",
+    "ink-spinner": "^5.0.0",
+    "ink-text-input": "^5.0.1",
+    "js-yaml": "^4.1.0",
+    "react": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "^22.0.0",
+    "@types/react": "^18.3.12",
+    "@yao-pkg/pkg": "^6.23.0",
+    "tsup": "^8.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.3"
+  },
+  "pkg": {
+    "assets": [
+      "dist/admin.proto"
+    ],
+    "targets": [
+      "node22-win-x64"
+    ]
+  }
+}

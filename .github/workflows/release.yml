@@ -1,0 +1,56 @@
+# 发布流水线：推送 v* 标签时打包三个库并校验产物。
+# 打包命令与 scripts/release.ps1 的打包步骤一致（同一组 dotnet pack + 版本号）。
+# 真正的 NuGet 上传仍需要凭据，属于人工动作。
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  pack:
+    name: 打包与校验
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: 打包三个库并校验产物
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          if [ -z "$version" ]; then
+            echo "无法从标签解析版本号（GITHUB_REF_NAME 未设置）"
+            exit 1
+          fi
+          echo "release version: $version"
+          dotnet pack RanScheduler.Core/RanScheduler.Core.csproj -c Release -o artifacts/packages -p:Version="$version"
+          dotnet pack RanScheduler.IJob/RanScheduler.Job.csproj -c Release -o artifacts/packages -p:Version="$version"
+          dotnet pack RanScheduler.SerilogProvider/RanScheduler.SerilogProvider.csproj -c Release -o artifacts/packages -p:Version="$version"
+
+          count=$(ls artifacts/packages/*.nupkg | wc -l)
+          echo "nupkg count: $count"
+          if [ "$count" -ne 3 ]; then
+            echo "期望 3 个 nupkg，实际 $count 个"
+            exit 1
+          fi
+          for id in RanScheduler.Core RanScheduler.Job RanScheduler.SerilogProvider; do
+            pkg="artifacts/packages/$id.$version.nupkg"
+            if [ ! -s "$pkg" ]; then
+              echo "缺少或为空: $pkg"
+              exit 1
+            fi
+            sha256sum "$pkg"
+          done
+
+      - name: 上传 nupkg 产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: nupkg
+          path: artifacts/packages/*.nupkg

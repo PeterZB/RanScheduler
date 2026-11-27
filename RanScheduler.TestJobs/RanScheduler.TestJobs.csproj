@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>RanScheduler.TestJobs</AssemblyName>
+    <RootNamespace>RanScheduler.TestJobs</RootNamespace>
+    <!--
+      固定程序集版本：Directory.Build.props 的 <Version> 会应用到每个项目，示例程序集若跟着
+      仓库版本走，版本钉选回归里"两次构建只差内容、程序集标识不变"的前提就不成立了。
+      这里钉住 1.0.0，与构建标记（BuildTag）无关。
+    -->
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\RanScheduler.IJob\RanScheduler.Job.csproj" />
+  </ItemGroup>
+
+  <!--
+    构建标记：只写进本程序集的元数据（RanScheduler.Job 上没有这一项，因此不会被一起改掉）。
+    版本钉选回归靠它造出"同一程序集的两个不同版本"——用 Version 属性会让被引用的
+    RanScheduler.Job 也变成 1.0.1.0，引擎侧加载时找不到那个版本的依赖。
+  -->
+  <ItemGroup Condition="'$(BuildTag)' != ''">
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>BuildTag</_Parameter1>
+      <_Parameter2>$(BuildTag)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+</Project>

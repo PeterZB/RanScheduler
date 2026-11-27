@@ -1,0 +1,67 @@
+# RanScheduler 配置文件示例
+# 支持三种运行模式：
+#   0 = Memory（内存模式，适合单机轻量级任务）
+#   1 = SingleDb（单机数据库模式，数据持久化）
+#   2 = Distributed（分布式模式，集群部署）
+
+mode: 2  # 分布式模式
+
+# ==================== 数据库配置 ====================
+db:
+  type: MySql  # 支持：MySql, SqlServer, PostgreSQL, Sqlite, Oracle
+  conn_str: "Server=localhost;Port=3306;Database=ran_scheduler;Uid=root;Pwd=your_password;"
+  log_enabled: false  # 是否启用 SQL 日志
+
+# ==================== Job 任务配置 ====================
+job:
+  max_concurrency: 100       # 最大并发任务数
+  failure_webhook_url: ""  # 任务最终失败时 POST 的地址；空表示不通知
+  time_out: 300              # 单次执行超时时间（秒）
+  dead_lock_detection: 600   # 死锁判定阈值（秒）；0 表示关闭死锁检测
+  retry:
+    retries: 3               # 失败重试次数
+    delay: 10                # 重试间隔（秒）
+    exponential_backoff: true  # 是否启用指数退避
+
+  # 历史数据保留（0 表示永久保留；只删终态行，Pending/Executing 不动）
+  assignment_retention_days: 30   # job_assignments（每次 firing 一行）
+  log_retention_days: 30          # scheduler_logs
+  cleanup_interval_hours: 6       # 清理循环间隔
+  cleanup_batch_size: 1000        # 单批删除行数
+
+# ==================== 集群配置（分布式模式必需）====================
+cluster:
+  # 节点标识（必需）
+  # 只能包含：字母、数字、下划线、连字符
+  node_id: "node-01"
+  
+  # 节点地址（必需）
+  # 格式：host:port，例如：localhost:5001
+  node_address: "localhost:5001"
+  
+  # 集群中的所有节点列表（必需）
+  nodes:
+    - "localhost:5001"
+    - "localhost:5002"
+    - "localhost:5003"
+  
+  # 心跳间隔（秒）
+  # 建议：5秒（默认值）
+  heartbeat_interval: 5
+  
+  # 选举超时（秒）
+  # 建议：大于 heartbeat_interval 的 3-6 倍
+  election_timeout: 30
+  
+  # 任务分发策略
+  # 可选：RoundRobin（轮询）、LeastTasks（最少任务）、ConsistentHash（一致性哈希）、Random（随机）
+  distribution_strategy: "LeastTasks"
+  
+  # Dll 文件存储配置（可选，如果需要执行 Dll 类型 Job）
+  dll_storage:
+    # 存储类型：只支持 SharedFolder（共享文件夹）。Leader 直接把该目录下的文件按 gRPC 发给 Worker，
+    # 其它类型引擎没有实现，配置校验会直接拒绝
+    type: "SharedFolder"
+    
+    config:
+      path: "\\\\file-server\\dll-store"

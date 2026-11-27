@@ -1,0 +1,31 @@
+mode: 2  # 分布式模式
+
+cluster:
+  node_id: "node-01"
+  node_address: "localhost:5001"
+  nodes:
+    - "localhost:5001"
+    - "localhost:5002"
+    - "localhost:5003"
+  heartbeat_interval: 5
+  election_timeout: 30
+  distribution_strategy: "LeastTasks"
+  # Dll 文件存储配置（只支持共享目录：Leader 直接把该目录下的文件发给 Worker）
+  dll_storage:
+    type: "SharedFolder"
+    config:
+      path: "./dll-store/node1"  # Leader节点目录（存放原始DLL文件）
+db:
+  log_enabled: false
+  type: MySql
+  # 口令是占位符：本地调试改成自己的口令，不要把真实口令提交回仓库。
+  conn_str: "Server=localhost;Port=3306;Database=ran;Uid=root;Pwd=your_password;Pooling=true;Min Pool Size=1;Max Pool Size=100;"
+
+job:
+  max_concurrency: 100
+  time_out: 300
+  dead_lock_detection: 600
+  retry: 
+    retries: 3
+    delay: 10
+    exponential_backoff: false

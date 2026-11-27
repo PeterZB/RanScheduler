@@ -1,0 +1,2 @@
+# 不提供空白 Issue：模板能减少来回追问，也避免安全问题被当成普通问题公开讨论
+blank_issues_enabled: false

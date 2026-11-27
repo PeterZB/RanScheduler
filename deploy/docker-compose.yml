@@ -1,0 +1,53 @@
+# RanScheduler 一键部署（开源引擎 + MySQL）。
+#
+#   1) 设置数据库口令：   export MYSQL_ROOT_PASSWORD='换成强口令'      (PowerShell: $env:MYSQL_ROOT_PASSWORD='...')
+#   2) 启动：             docker compose -f deploy/docker-compose.yml up -d --build
+#   3) 看日志：           docker compose -f deploy/docker-compose.yml logs -f engine
+#
+# 说明：这个 compose 只包含引擎与 MySQL，用于本地演示与单机部署。
+
+name: ranscheduler
+
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-ran}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    restart: unless-stopped
+
+  engine:
+    build:
+      context: ..
+      dockerfile: deploy/engine/Dockerfile
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      RANSCHEDULER_DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD}
+    ports:
+      # 单机模式的 Admin gRPC 默认端口 = 6000（节点地址缺省 localhost:5000，+1000）
+      - "6000:6000"
+    volumes:
+      - ./config/engine.template.yaml:/app/config/engine.template.yaml:ro
+      - engine-logs:/app/logs
+      - dll-store:/app/dll-store
+    restart: unless-stopped
+
+volumes:
+  mysql-data:
+  engine-logs:
+  dll-store:

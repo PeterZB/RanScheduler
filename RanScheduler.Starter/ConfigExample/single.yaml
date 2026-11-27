@@ -1,0 +1,16 @@
+﻿mode: 1 # single mode
+# ==================== 数据库配置 ====================
+db:
+  type: MySql  # 支持：MySql, SqlServer, PostgreSQL, Sqlite, Oracle
+  conn_str: "Server=localhost;Port=3306;Database=ran_scheduler;Uid=root;Pwd=your_password;"
+  log_enabled: false  # 是否启用 SQL 日志
+cluster:
+  node_address: localhost:5001
+job:
+  max_concurrency: 100
+  time_out: 300
+  dead_lock_detection: 600
+  retry:
+    retries: 3
+    delay: 10
+    exponential_backoff: false
