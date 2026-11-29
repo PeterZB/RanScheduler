@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
 
-import { mergeNodeStatus, offlineNode } from '../../src/services/nodeDisplay';
+import { mergeNodeStatus, offlineNode, summarizeNodes } from '../../src/services/nodeDisplay';
 
 // `rs monitor` 的节点名必须以引擎自报的 cluster.node_id 为准。
 // 旧版把配置文件名当节点名，于是 `rs start --config cluster.yaml` 在 monitor 里显示
@@ -18,7 +18,9 @@ describe('mergeNodeStatus', () => {
         engine_state: 'Running',
         uptime_seconds: '186',
         running_jobs: '0',
-        total_jobs: '1',
+        executed_jobs: '2',
+        total_executions: '240',
+        total_jobs: '2',
         version: '0.2.0.0',
       }
     );
@@ -29,7 +31,9 @@ describe('mergeNodeStatus', () => {
     assert.equal(node.status, 'Running');
     assert.equal(node.uptimeSeconds, 186);
     assert.equal(node.runningJobs, 0);
-    assert.equal(node.totalJobs, 1);
+    assert.equal(node.executedJobs, 2);
+    assert.equal(node.executions, 240);
+    assert.equal(node.totalJobs, 2);
     assert.equal(node.version, '0.2.0.0');
   });
 
@@ -47,6 +51,8 @@ describe('mergeNodeStatus', () => {
     assert.equal(node.engineState, 'Unknown');
     assert.equal(node.uptimeSeconds, 0);
     assert.equal(node.runningJobs, 0);
+    assert.equal(node.executedJobs, 0);
+    assert.equal(node.executions, 0);
     assert.equal(node.totalJobs, 0);
   });
 
@@ -58,6 +64,31 @@ describe('mergeNodeStatus', () => {
   it('trims the reported node_id', () => {
     const node = mergeNodeStatus({ nodeId: 'cluster', pid: 1, adminPort: 6001 }, { node_id: '  node-01  ' });
     assert.equal(node.nodeId, 'node-01');
+  });
+});
+
+describe('summarizeNodes', () => {
+  it('reports cluster Active Jobs once, not sum across nodes', () => {
+    const makeNode = (id: string, ran: number, executions: number) => ({
+      ...mergeNodeStatus({ nodeId: id, pid: 1, adminPort: 6001 }, {
+        node_id: id,
+        running_jobs: '0',
+        executed_jobs: String(ran),
+        total_executions: String(executions),
+        total_jobs: '2',
+      }),
+    });
+
+    const summary = summarizeNodes([
+      makeNode('node-01', 2, 26),
+      makeNode('node-02', 0, 0),
+      makeNode('node-03', 0, 0),
+    ]);
+
+    assert.equal(summary.running, 3);
+    assert.equal(summary.activeJobs, 2, 'Active Jobs 是集群共享值，不能 3 个节点求和成 6');
+    assert.equal(summary.ran, 2);
+    assert.equal(summary.executions, 26);
   });
 });
 

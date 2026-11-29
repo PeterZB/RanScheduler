@@ -110,8 +110,8 @@ export class MockAdminServer {
     removeJob: (request: any) => ({ success: true, message: `Job ${request.job_id} removed` }),
     triggerJob: (request: any) => ({ success: true, message: `Job ${request.job_id} triggered` }),
     logEntries: [
-      { timestamp: '1795000000', level: 'INFO', message: 'e2e log line A', node_id: 'e2e-node', job_id: '0', sequence: '1' },
-      { timestamp: '1795000001', level: 'WARN', message: 'e2e log line B', node_id: 'e2e-node', job_id: '0', sequence: '2' },
+      { timestamp: '1795000000', level: 'INFO', message: 'e2e log line A', node_id: 'e2e-node', job_id: '0', sequence: '1', log_type: 'System' },
+      { timestamp: '1795000001', level: 'WARN', message: 'e2e log line B', node_id: 'e2e-node', job_id: '0', sequence: '2', log_type: 'Job' },
     ],
   };
 

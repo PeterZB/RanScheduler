@@ -12,6 +12,7 @@ interface NodeStatus {
   state: string;
   uptime: number;
   runningJobs: number;
+  executedJobs: number;
   totalJobs: number;
   error?: string;
 }
@@ -43,6 +44,7 @@ export const StatusPanel: React.FC = () => {
               state: status.engine_state || 'Unknown',
               uptime: status.uptime_seconds || 0,
               runningJobs: status.running_jobs || 0,
+              executedJobs: status.executed_jobs || status.running_jobs || 0,
               totalJobs: status.total_jobs || 0,
             };
           } catch (err: any) {
@@ -53,6 +55,7 @@ export const StatusPanel: React.FC = () => {
               state: 'Offline',
               uptime: 0,
               runningJobs: 0,
+              executedJobs: 0,
               totalJobs: 0,
               error: err.message,
             };
@@ -107,7 +110,7 @@ export const StatusPanel: React.FC = () => {
           <Box width={10}><Text bold>Role</Text></Box>
           <Box width={10}><Text bold>State</Text></Box>
           <Box width={12}><Text bold>Uptime</Text></Box>
-          <Box width={14}><Text bold>Jobs run/all</Text></Box>
+          <Box width={14}><Text bold>Jobs ran/all</Text></Box>
           <Box width={10}><Text bold>PID</Text></Box>
         </Box>
         {nodes.map((n, i) => (
@@ -123,7 +126,7 @@ export const StatusPanel: React.FC = () => {
             </Box>
             <Box width={12}><Text>{formatUptime(n.uptime)}</Text></Box>
             <Box width={14}>
-              <Text>{n.runningJobs}/{n.totalJobs}</Text>
+              <Text>{n.executedJobs}/{n.totalJobs}</Text>
             </Box>
             <Box width={10}><Text dimColor>{n.pid}</Text></Box>
             {n.error && (

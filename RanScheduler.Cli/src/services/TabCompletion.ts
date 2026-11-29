@@ -31,8 +31,12 @@ const FLAGS: Record<string, CompletionSuggestion[]> = {
     { label: '-c', value: '-c', description: 'Config file path' },
   ],
   logs: [
+    { label: '--all', value: '--all', description: 'All nodes (prefix each line with [node-id])' },
+    { label: '-a', value: '-a', description: 'All nodes' },
     { label: '--node', value: '--node', description: 'Node ID' },
     { label: '-n', value: '-n', description: 'Node ID' },
+    { label: '--type', value: '--type', description: 'Log type: system | job | all' },
+    { label: '-t', value: '-t', description: 'Log type: system | job | all' },
   ],
   trigger: [
     { label: '--job', value: '--job', description: 'Job ID' },

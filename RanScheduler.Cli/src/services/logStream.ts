@@ -2,6 +2,18 @@ import { EngineService } from './engineService';
 import { AdminGrpcClient } from './grpcClient';
 
 /**
+ * 日志类型过滤：All 表示系统 + 任务，System 只看系统，Job 只看任务。
+ */
+export type LogTypeFilter = 'All' | 'System' | 'Job';
+
+export function normalizeLogType(value: unknown): LogTypeFilter {
+  const text = String(value ?? '').trim().toLowerCase();
+  if (text === 'system') return 'System';
+  if (text === 'job' || text === 'jobs') return 'Job';
+  return 'All';
+}
+
+/**
  * 日志订阅的公共部分：解析目标节点、连上 Admin gRPC 流。
  *
  * 交互式界面（Ink）与非交互式输出共用这一段，避免两处各写一遍"找节点、连流、取消"。
@@ -18,14 +30,26 @@ export interface LogStreamHandle {
   close: () => void;
 }
 
+/** 本地时间 HH:mm:ss.SSS；日志需要精确到毫秒。 */
+function formatLogTime(epochMs: number): string {
+  const date = new Date(epochMs);
+  const pad = (value: number, length: number) => String(value).padStart(length, '0');
+  return `${pad(date.getHours(), 2)}:${pad(date.getMinutes(), 2)}:${pad(date.getSeconds(), 2)}.${pad(date.getMilliseconds(), 3)}`;
+}
+
 /**
  * 订阅某个节点（默认第一个在跑的）的引擎日志。
  *
  * @param nodeId 目标节点；留空取第一个在跑的
  * @param subscription 行与状态回调
+ * @param logType 日志类型过滤；默认 All
  * @returns 句柄；调用 close() 结束订阅。找不到节点时立即以 onStatus 报告并返回空句柄。
  */
-export function subscribeLogs(nodeId: string | undefined, subscription: LogSubscription): LogStreamHandle {
+export function subscribeLogs(
+  nodeId: string | undefined,
+  subscription: LogSubscription,
+  logType: LogTypeFilter = 'All'
+): LogStreamHandle {
   const nodes = EngineService.getDiscoveredNodes();
   const target = nodeId ? nodes.find((n) => n.nodeId === nodeId) : nodes[0];
 
@@ -38,24 +62,90 @@ export function subscribeLogs(nodeId: string | undefined, subscription: LogSubsc
     return { close: () => {} };
   }
 
+  return subscribeLogsToTarget(target, subscription, logType);
+}
+
+/**
+ * 聚合所有本地节点的日志：每行加 `[node-xx]` 前缀，monitor 的 Logs 面板和
+ * `rs logs --all` 都走这里。
+ */
+export function subscribeAllLogs(
+  subscription: LogSubscription,
+  logType: LogTypeFilter = 'All'
+): LogStreamHandle {
+  const nodes = EngineService.getDiscoveredNodes().sort((a, b) => a.nodeId.localeCompare(b.nodeId));
+
+  if (nodes.length === 0) {
+    subscription.onStatus('No nodes running. Start one with `start --config <file>`.');
+    return { close: () => {} };
+  }
+
+  subscription.onStatus(`Streaming ${logType === 'All' ? '' : `${logType.toLowerCase()} `}logs from ${nodes.length} node(s)`);
+
+  const handles = nodes.map((node) =>
+    subscribeLogsToTarget(node, {
+      onLine: (line, level) => subscription.onLine(`[${node.nodeId}] ${line}`, level),
+      onStatus: (message) => {
+        // 每个节点的 "Streaming..." 状态不重复刷；只上报异常/结束。
+        if (!message.startsWith('Streaming ')) {
+          subscription.onStatus(`${node.nodeId}: ${message}`);
+        }
+      },
+    }, logType)
+  );
+
+  return {
+    close: () => {
+      for (const handle of handles) {
+        try { handle.close(); } catch { /* ignore */ }
+      }
+    },
+  };
+}
+
+function subscribeLogsToTarget(
+  target: { nodeId: string; adminPort: number },
+  subscription: LogSubscription,
+  logType: LogTypeFilter
+): LogStreamHandle {
   const client = new AdminGrpcClient({ host: 'localhost', port: target.adminPort });
   let call: any;
 
   try {
-    call = client.streamLogs(100, target.nodeId);
+    call = client.streamLogs(100, target.nodeId, logType);
   } catch (err: any) {
     subscription.onStatus(`Failed to open the log stream: ${err.message}`);
     client.close();
     return { close: () => {} };
   }
 
-  subscription.onStatus(`Streaming logs from ${target.nodeId}`);
+  subscription.onStatus(`Streaming ${logType === 'All' ? '' : `${logType.toLowerCase()} `}logs from ${target.nodeId}`);
 
   call.on('data', (entry: any) => {
     const level = String(entry.level ?? 'INFO');
-    const stamp = entry.timestamp ? new Date(Number(entry.timestamp) * 1000).toLocaleTimeString() : '';
+    // 新引擎给 timestamp_ms；旧引擎只有秒级 timestamp，退化到秒级显示。
+    const timestampMs = Number(entry.timestamp_ms) > 0
+      ? Number(entry.timestamp_ms)
+      : Number(entry.timestamp ?? 0) * 1000;
+    const stamp = timestampMs > 0 ? formatLogTime(timestampMs) : '';
     const jobPart = entry.job_id && entry.job_id !== '0' ? ` [job ${entry.job_id}]` : '';
-    subscription.onLine(`${stamp} ${level.padEnd(5)}${jobPart} ${entry.message ?? ''}`.trimEnd(), level);
+    const message = String(entry.message ?? '');
+    const inferredType = entry.log_type === 'Job' || entry.log_type === 'System'
+      ? entry.log_type
+      : /^\[Job/i.test(message) ? 'Job' : 'System';
+
+    // 旧引擎不返回 log_type、也不支持服务端过滤：客户端再兜底过滤一次。
+    if (logType !== 'All' && inferredType !== logType) {
+      return;
+    }
+
+    // 新引擎消息已由 LoggerManager 补 [System]/[Job]；这里只给旧引擎的裸消息补标签。
+    const hasMarker = /^\[(System|Job)/i.test(message);
+    const typePart = hasMarker ? '' : `[${inferredType}] `;
+    subscription.onLine(
+      `${stamp} ${level.padEnd(5)}${jobPart} ${typePart}${message}`.trimEnd(),
+      level
+    );
   });
 
   call.on('error', (err: any) => subscription.onStatus(`Log stream ended: ${err.message}`));

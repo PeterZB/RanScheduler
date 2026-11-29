@@ -13,6 +13,7 @@ import { Logo } from './components/Logo';
 import { parseArgv, resolveConfigFile } from './services/CommandParser';
 import { IS_PACKAGED } from './services/engineService';
 import { followLogsPlain } from './services/plainLogView';
+import { normalizeLogType, LogTypeFilter } from './services/logStream';
 
 interface AppProps {
   command: string;
@@ -29,15 +30,17 @@ export const App: React.FC<AppProps> = ({ command, args }) => {
     const { flags } = parseArgv(args);
     const nodeId = typeof flags.node === 'string' ? flags.node : typeof flags.n === 'string' ? flags.n : '';
     const seconds = typeof flags.seconds === 'string' ? parseInt(flags.seconds, 10) || 0 : 0;
+    const logType = normalizeLogType(flags.type ?? flags.t);
+    const allNodes = flags.all === true || flags.a === true;
 
     // 纯文本模式：管道、CI、`rs logs > file` 里 Ink 的 raw mode 不可用会直接报错；
     // --plain 显式要求，--seconds 隐含它（脚本里必须给超时，否则会一直跟下去）
     if (flags.plain === true || seconds > 0) {
-      followLogsPlain(nodeId, seconds).then((code) => process.exit(code));
+      followLogsPlain(nodeId, seconds, logType, allNodes).then((code) => process.exit(code));
       return <Text>Streaming logs…</Text>;
     }
 
-    return <LogStreamInteractive nodeId={nodeId} />;
+    return <LogStreamInteractive nodeId={nodeId} logType={logType} allNodes={allNodes} />;
   }
 
   // task add|list|rm：子命令 + 旗标，交给一次性面板执行
@@ -98,15 +101,15 @@ export const App: React.FC<AppProps> = ({ command, args }) => {
   return <HelpText />;
 };
 
-const LogStreamInteractive: React.FC<{ nodeId: string }> = ({ nodeId }) => {
+const LogStreamInteractive: React.FC<{ nodeId: string; logType: LogTypeFilter; allNodes: boolean }> = ({ nodeId, logType, allNodes }) => {
   const { exit } = useApp();
   return (
     <Box flexDirection="column" height={process.stdout.rows || 24}>
       <Box height={3} borderStyle="single" justifyContent="center" alignItems="center">
-        <Text bold color="cyan">RanScheduler Log Viewer</Text>
+        <Text bold color="cyan">RanScheduler Log Viewer ({allNodes ? 'all nodes' : 'single node'} · {logType})</Text>
       </Box>
       <Box flexGrow={1}>
-        <LogStream nodeId={nodeId} />
+        <LogStream nodeId={nodeId} logType={logType} allNodes={allNodes} />
       </Box>
       <Box height={3} borderStyle="single" paddingX={1}>
         <Text dimColor>Press Q to quit</Text>
@@ -132,6 +135,8 @@ const HelpText: React.FC = () => {
           <Text>  rs restart --config FILE  Restart a node</Text>
           <Text>  rs status                 Show cluster status</Text>
           <Text>  rs logs --node NODE       Tail node logs</Text>
+          <Text>  rs logs --all            Aggregate logs from all nodes ([node-id] prefix)</Text>
+          <Text>  rs logs --type system|job  Filter system / job logs (default all)</Text>
           <Text>  rs task list              List the engine's jobs</Text>
           <Text>  rs task add --name N --cron "0/10 * * * * ?" [--type memory|http|dll]</Text>
           <Text>  rs task rm --id JOBID     Remove a job</Text>

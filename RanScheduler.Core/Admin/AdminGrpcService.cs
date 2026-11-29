@@ -85,6 +85,8 @@ namespace RanScheduler.Core.Admin
                 EngineState = "Running",
                 UptimeSeconds = (long)(DateTime.UtcNow - _startTime).TotalSeconds,
                 RunningJobs = JobExecutorDispatcher.RunningJobs,
+                ExecutedJobs = JobExecutorDispatcher.ExecutedJobs,
+                TotalExecutions = JobExecutorDispatcher.TotalExecutions,
                 TotalJobs = activeJobIds.Count,
                 Version = _version
             };
@@ -302,6 +304,7 @@ namespace RanScheduler.Core.Admin
             try
             {
                 var tailLines = request.TailLines > 0 ? request.TailLines : 50;
+                var typeFilter = request.LogType?.Trim() ?? string.Empty;
                 // 按序号推进：缓冲区满员后条目会从头部丢，用数量比较会在窗口滑动时漏掉中间的日志
                 long lastSent = 0;
 
@@ -314,6 +317,11 @@ namespace RanScheduler.Core.Admin
                             continue;
                         }
 
+                        if (!MatchesLogType(typeFilter, log.LogType))
+                        {
+                            continue;
+                        }
+
                         await responseStream.WriteAsync(new LogEntry
                         {
                             Timestamp = new DateTimeOffset(log.Timestamp).ToUnixTimeSeconds(),
@@ -321,7 +329,9 @@ namespace RanScheduler.Core.Admin
                             Message = log.Message,
                             NodeId = log.NodeId,
                             JobId = log.JobId,
-                            Sequence = log.Sequence
+                            Sequence = log.Sequence,
+                            LogType = log.LogType,
+                            TimestampMs = new DateTimeOffset(log.Timestamp).ToUnixTimeMilliseconds()
                         });
                         lastSent = log.Sequence;
                     }
@@ -882,6 +892,20 @@ namespace RanScheduler.Core.Admin
 
         private static AddJobResult AddJobFailed(string message) =>
             new() { Success = false, Message = message };
+
+        /// <summary>
+        /// 日志类型过滤：空 / All 表示不过滤；其余按 System、Job 精确匹配。
+        /// </summary>
+        private static bool MatchesLogType(string? filter, string? logType)
+        {
+            if (string.IsNullOrWhiteSpace(filter) ||
+                string.Equals(filter, "All", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            return string.Equals(filter, logType, StringComparison.OrdinalIgnoreCase);
+        }
 
         private static string GetNodeStatusText(int status)
         {

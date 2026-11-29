@@ -112,6 +112,7 @@ export async function getStatus(): Promise<CommandResult> {
           state: status.engine_state || 'Unknown',
           uptime: status.uptime_seconds || 0,
           runningJobs: status.running_jobs || 0,
+          executedJobs: status.executed_jobs || status.running_jobs || 0,
           totalJobs: status.total_jobs || 0,
         };
       } catch (err: any) {
@@ -122,6 +123,7 @@ export async function getStatus(): Promise<CommandResult> {
           state: 'Offline',
           uptime: 0,
           runningJobs: 0,
+          executedJobs: 0,
           totalJobs: 0,
           error: err.message,
         };
@@ -145,7 +147,7 @@ export async function getStatus(): Promise<CommandResult> {
       n.role.padEnd(10),
       stateStr.padEnd(10),
       formatUptime(n.uptime).padEnd(10),
-      `${n.runningJobs}/${n.totalJobs}`.padEnd(9),
+      `${n.executedJobs}/${n.totalJobs}`.padEnd(9),
       String(n.pid).padEnd(8),
     ].join('');
     lines.push(base + (n.error ? `  [${n.error}]` : ''));

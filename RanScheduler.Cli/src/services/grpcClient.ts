@@ -158,8 +158,8 @@ export class AdminGrpcClient {
    * @param tailLines 首次拉取的行数
    * @returns gRPC 流；调用方用 on('data'|'error'|'end') 消费，用 cancel() 结束
    */
-  streamLogs(tailLines: number = 50, nodeId: string = ''): any {
-    return this.client.streamLogs({ node_id: nodeId, log_level: 'All', tail_lines: tailLines });
+  streamLogs(tailLines: number = 50, nodeId: string = '', logType: string = 'All'): any {
+    return this.client.streamLogs({ node_id: nodeId, log_level: 'All', tail_lines: tailLines, log_type: logType });
   }
 
   /**

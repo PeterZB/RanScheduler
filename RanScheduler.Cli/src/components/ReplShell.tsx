@@ -6,6 +6,7 @@ import { getCompletions, CompletionSuggestion } from '../services/TabCompletion'
 import { Logo } from './Logo';
 import { Dashboard } from './Dashboard';
 import { LogStream } from './LogStream';
+import { normalizeLogType, LogTypeFilter } from '../services/logStream';
 import { Wizard } from './Wizard';
 import { HistoryBlock } from './HistoryBlock';
 import { CompletionMenu } from './CompletionMenu';
@@ -36,6 +37,8 @@ export const ReplShell: React.FC = () => {
   const [historyIndex, setHistoryIndex] = useState(-1);
   const [showLogo, setShowLogo] = useState(true);
   const [logNodeId, setLogNodeId] = useState<string>('');
+  const [logType, setLogType] = useState<LogTypeFilter>('All');
+  const [logAllNodes, setLogAllNodes] = useState(false);
   const [completions, setCompletions] = useState<CompletionSuggestion[]>([]);
   const [showCompletions, setShowCompletions] = useState(false);
   const [completionIndex, setCompletionIndex] = useState(0);
@@ -194,6 +197,8 @@ export const ReplShell: React.FC = () => {
 
     if (cmd.name === 'logs') {
       setLogNodeId(String(cmd.flags.node || cmd.flags.n || ''));
+      setLogType(normalizeLogType(cmd.flags.type || cmd.flags.t));
+      setLogAllNodes(cmd.flags.all === true || cmd.flags.a === true);
       setMode('logs');
       return;
     }
@@ -356,7 +361,7 @@ export const ReplShell: React.FC = () => {
   }
 
   if (mode === 'logs') {
-    return <LogStream nodeId={logNodeId} onExit={() => setMode('shell')} />;
+    return <LogStream nodeId={logNodeId} logType={logType} allNodes={logAllNodes} onExit={() => setMode('shell')} />;
   }
 
   if (mode === 'wizard') {

@@ -90,7 +90,7 @@ try
         RetainedFileCountLimit = 7,
         WriteToMySql = true,
         MySqlConnectionString = config?.Db?.ConnStr,
-        OutputTemplate = "[{Timestamp:HH:mm:ss} {Level:u3}] {Message:lj}{NewLine}{Exception}"
+        OutputTemplate = "[{Timestamp:HH:mm:ss.fff} {Level:u3}] {Message:lj}{NewLine}{Exception}"
     };
 
     PluginManager.RegisterLogProvider(new SerilogProvider(serilogOptions));
