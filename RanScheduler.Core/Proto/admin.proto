@@ -73,6 +73,10 @@ message EngineStatus {
     int32 running_jobs = 5;
     int32 total_jobs = 6;
     string version = 7;
+    // 本进程执行过的不同 Job 数（CLI 的 Jobs run/all 第一项）。
+    int32 executed_jobs = 8;
+    // 本进程累计执行次数（每次进入执行管线计 1 次）。
+    int64 total_executions = 9;
 }
 
 message NodeList {
@@ -139,6 +143,8 @@ message LogStreamRequest {
     string node_id = 1;
     string log_level = 2;
     int32 tail_lines = 3;
+    // 日志类型过滤：All / System / Job（空等同 All）。
+    string log_type = 4;
 }
 
 message LogEntry {
@@ -150,6 +156,10 @@ message LogEntry {
     // 引擎日志缓冲区里的自增序号：客户端据此判断"这条我收过没有"。
     // 只看条数是不可靠的——缓冲区满员后条目从头部丢，窗口会滑动。
     int64 sequence = 6;
+    // System / Job；客户端据此过滤并展示类型标签。
+    string log_type = 7;
+    // 毫秒时间戳；旧客户端可继续用 timestamp（秒）。
+    int64 timestamp_ms = 8;
 }
 
 message SystemMetrics {

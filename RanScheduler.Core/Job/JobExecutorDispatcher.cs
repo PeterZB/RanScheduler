@@ -35,6 +35,11 @@ namespace RanScheduler.Core.Job
 
         public static int RunningJobs => Volatile.Read(ref _runningJobs);
 
+        /// <summary>本进程执行过的不同 Job 数（Admin 状态的 Jobs run/all 第一项）。</summary>
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<long, byte> _executedJobIds = new();
+
+        public static int ExecutedJobs => _executedJobIds.Count;
+
         /// <summary>累计执行次数（本进程自启动；Admin 的 SystemMetrics.TotalExecutions）。</summary>
         private static long _totalExecutions;
 
@@ -52,6 +57,7 @@ namespace RanScheduler.Core.Job
             Interlocked.Increment(ref _runningJobs);
             try
             {
+                _executedJobIds.TryAdd(jobId, 0);
                 return await ExecuteCoreAsync(jobId, supervisor, jobSyncService, dllFileManager, nodeId)
                     .ConfigureAwait(false);
             }
@@ -315,6 +321,7 @@ namespace RanScheduler.Core.Job
         /// </remarks>
         private async Task<JobExecuteResult> ExecuteDllJobAsync(TimeJob job, DllFileManager dllFileManager, CancellationToken ct)
         {
+            JobOutputCapture.CaptureScope? capture = null;
             try
             {
                 var assembly = await dllFileManager.EnsureDllLoadedAsync(job.JobAddress, job.JobAssemblyHash);
@@ -339,6 +346,9 @@ namespace RanScheduler.Core.Job
 
                 var instance = Activator.CreateInstance(type);
                 var context = new BaseJobExecuteContext(job.JobId, job.JobName, job.JobRetry, job.JobCron, ct);
+
+                // 只捕获插件方法体：DllManager 的加载日志属于引擎日志，不应混进 Job 输出。
+                capture = JobOutputCapture.Begin(job.JobId);
                 var result = method.Invoke(instance, new object[] { context });
 
                 if (result is JobExecuteResult jobResult)
@@ -359,6 +369,15 @@ namespace RanScheduler.Core.Job
                     ExecuteLog = $"Dll execution failed: {ex.Message}",
                     ExecuteResult = null
                 };
+            }
+            finally
+            {
+                // 先恢复 Console，再写日志，避免把日志本身再次捕获。
+                if (capture != null)
+                {
+                    capture.Dispose();
+                    JobOutputCapture.LogCaptured(job.JobId, capture);
+                }
             }
         }
 

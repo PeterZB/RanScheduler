@@ -7,7 +7,7 @@ import { LogStream } from './LogStream';
 import { SystemChart } from './SystemChart';
 import { EngineService } from '../services/engineService';
 import { AdminGrpcClient } from '../services/grpcClient';
-import { DisplayNode, mergeNodeStatus, offlineNode } from '../services/nodeDisplay';
+import { DisplayNode, mergeNodeStatus, offlineNode, summarizeNodes } from '../services/nodeDisplay';
 
 type PanelType = 'nodes' | 'jobs' | 'logs' | 'system';
 
@@ -86,19 +86,17 @@ export const Dashboard: React.FC<DashboardProps> = ({ onExit }) => {
     }
   });
 
-  const runningCount = nodes.filter((n) => n.status === 'Running').length;
-  const totalJobs = nodes.reduce((sum, n) => sum + n.totalJobs, 0);
-  const runningJobs = nodes.reduce((sum, n) => sum + n.runningJobs, 0);
+  const summary = summarizeNodes(nodes);
 
   return (
     <Layout
       title="RanScheduler Monitor"
-      footer={`[1] Nodes [2] Jobs [3] Logs [4] System [Q] Quit  |  Jobs: ${totalJobs}  ·  Running: ${runningJobs}  |  Updated: ${lastUpdate.toLocaleTimeString()}`}
+      footer={`[1] Nodes [2] Jobs [3] Logs [4] System [Q] Quit  |  Active Jobs: ${summary.activeJobs}  ·  Ran: ${summary.ran}  ·  Executions: ${summary.executions}  |  Updated: ${lastUpdate.toLocaleTimeString()}`}
       activePanel={PANEL_NAMES[activePanel]}
     >
       {/* Left Sidebar — Node List */}
       <Box width="28%" borderStyle="single" borderColor={activePanel === 'nodes' ? 'cyan' : undefined} paddingX={1}>
-        <NodePanel nodes={nodes} active={activePanel === 'nodes'} summary={{ running: runningCount, total: nodes.length, totalJobs, runningJobs }} />
+        <NodePanel nodes={nodes} active={activePanel === 'nodes'} summary={{ running: summary.running, total: nodes.length, totalJobs: summary.activeJobs, executedJobs: summary.ran, executions: summary.executions }} />
       </Box>
 
       {/* Main Content Area */}
@@ -123,7 +121,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onExit }) => {
                     <Text dimColor>PID: {n.pid}</Text>
                   </Box>
                   <Box flexDirection="row">
-                    <Text dimColor>Jobs: {n.totalJobs}  ·  Running: {n.runningJobs}  </Text>
+                    <Text dimColor>Ran: {n.executedJobs}  ·  Executions: {n.executions}  </Text>
                     <Text dimColor>Uptime: {n.uptimeSeconds}s</Text>
                   </Box>
                   {n.error && <Text color="red">Error: {n.error}</Text>}
@@ -135,7 +133,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onExit }) => {
         )}
 
         {activePanel === 'jobs' && <JobPanel />}
-        {activePanel === 'logs' && <LogStream />}
+        {activePanel === 'logs' && <LogStream logType="Job" allNodes />}
         {activePanel === 'system' && <SystemChart />}
       </Box>
     </Layout>

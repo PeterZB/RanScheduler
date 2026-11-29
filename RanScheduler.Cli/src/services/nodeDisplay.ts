@@ -25,6 +25,8 @@ export interface AdminStatusLike {
   uptime_seconds?: number | string;
   running_jobs?: number | string;
   total_jobs?: number | string;
+  executed_jobs?: number | string;
+  total_executions?: number | string;
   version?: string;
 }
 
@@ -38,6 +40,10 @@ export interface DisplayNode {
   engineState: string;
   uptimeSeconds: number;
   runningJobs: number;
+  /** 本节点进程已经运行过的不同任务数（monitor 的 Ran 口径）。 */
+  executedJobs: number;
+  /** 本节点进程累计执行次数（monitor 的 Executions 口径）。 */
+  executions: number;
   totalJobs: number;
   /** 'Running' | 'Offline'，供 NodePanel 上色使用 */
   status: 'Running' | 'Offline';
@@ -73,6 +79,8 @@ export function mergeNodeStatus(discovered: DiscoveredNodeLike, status: AdminSta
     engineState: status?.engine_state || 'Unknown',
     uptimeSeconds: toNumber(status?.uptime_seconds),
     runningJobs: toNumber(status?.running_jobs),
+    executedJobs: toNumber(status?.executed_jobs) || toNumber(status?.running_jobs),
+    executions: toNumber(status?.total_executions),
     totalJobs: toNumber(status?.total_jobs),
     status: 'Running',
     version: status?.version,
@@ -90,8 +98,30 @@ export function offlineNode(discovered: DiscoveredNodeLike, error?: string): Dis
     engineState: 'Offline',
     uptimeSeconds: 0,
     runningJobs: 0,
+    executedJobs: 0,
+    executions: 0,
     totalJobs: 0,
     status: 'Offline',
     error,
+  };
+}
+
+/**
+ * monitor 顶部/底部汇总。
+ *
+ * `Active Jobs` 是集群共享的任务定义数，每个节点会回报同一个值，**绝不能求和**；
+ * `Ran`/`Executions` 是节点本地指标，汇总时求和。
+ */
+export function summarizeNodes(nodes: DisplayNode[]): {
+  running: number;
+  activeJobs: number;
+  ran: number;
+  executions: number;
+} {
+  return {
+    running: nodes.filter((n) => n.status === 'Running').length,
+    activeJobs: nodes.reduce((max, n) => Math.max(max, n.totalJobs), 0),
+    ran: nodes.reduce((sum, n) => sum + n.executedJobs, 0),
+    executions: nodes.reduce((sum, n) => sum + n.executions, 0),
   };
 }

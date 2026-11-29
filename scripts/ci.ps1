@@ -1,14 +1,16 @@
-﻿# RanScheduler CI 门禁：脚本编码 → 版本一致性 → 还原编译主解决方案 → 单元测试 → CLI 构建与测试。
+﻿# RanScheduler CI 门禁：还原 → 编译（主解决方案 + 付费 WebAPI + CLI）→ 跑单元测试与 CLI 测试。
 # 本地与任意 CI 平台共用同一份判定逻辑；任一步骤失败即以非 0 退出。
 #
 #   pwsh -File scripts/ci.ps1
 #
 # 参数：
 #   -Configuration  生成配置，默认 Debug
+#   -WebApiOnly     只编译 WebAPI 解决方案（WebAPI 目录不在本仓库时跳过）
 #   -SkipCli        跳过 CLI 编译与 CLI 测试（没装 Node 的机器上用它绕过）
 #   -SkipCliTests   只跳过 CLI 测试，仍编译 CLI（想快速验证"能构建"时用）
 param(
     [string]$Configuration = "Debug",
+    [switch]$WebApiOnly,
     [switch]$SkipCli,
     [switch]$SkipCliTests
 )
@@ -16,6 +18,7 @@ param(
 $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $mainSolution = Join-Path $repoRoot "RanScheduler.sln"
+$webApiSolution = Join-Path $repoRoot "RanScheduler.WebAPI/src/RanScheduler.WebAPI.slnx"
 $cliDirectory = Join-Path $repoRoot "RanScheduler.Cli"
 
 function Invoke-Step {
@@ -49,18 +52,37 @@ try {
         }
     }
 
-    Invoke-Step "还原 $([IO.Path]::GetFileName($mainSolution))" {
-        dotnet restore $mainSolution
-    }
-    Invoke-Step "编译 $([IO.Path]::GetFileName($mainSolution))" {
-        dotnet build $mainSolution -c $Configuration --no-restore
-    }
-    Invoke-Step "单元测试 RanScheduler.Core.Tests" {
-        dotnet test (Join-Path $repoRoot "RanScheduler.Core.Tests/RanScheduler.Core.Tests.csproj") `
-            -c $Configuration --no-build
+    if (-not $WebApiOnly) {
+        Invoke-Step "还原 $([IO.Path]::GetFileName($mainSolution))" {
+            dotnet restore $mainSolution
+        }
+        Invoke-Step "编译 $([IO.Path]::GetFileName($mainSolution))" {
+            dotnet build $mainSolution -c $Configuration --no-restore
+        }
+        Invoke-Step "单元测试 RanScheduler.Core.Tests" {
+            dotnet test (Join-Path $repoRoot "RanScheduler.Core.Tests/RanScheduler.Core.Tests.csproj") `
+                -c $Configuration --no-build
+        }
     }
 
-    # CLI 是框架的操作入口，编不过就等于发不出 rs；编译之后接着跑 CLI 测试
+    if (Test-Path $webApiSolution) {
+        Invoke-Step "编译 RanScheduler.WebAPI.slnx" {
+            dotnet build $webApiSolution -c $Configuration
+        }
+
+        # WebAPI 的测试项目在被忽略的目录里：开源仓库里没有它，干净克隆时整段跳过。
+        $webApiTests = Join-Path $repoRoot "RanScheduler.WebAPI/tests/RanScheduler.WebAPI.Tests/RanScheduler.WebAPI.Tests.csproj"
+        if (Test-Path $webApiTests) {
+            Invoke-Step "单元测试 RanScheduler.WebAPI.Tests" {
+                dotnet test $webApiTests -c $Configuration --no-build
+            }
+        }
+    }
+    else {
+        Write-Host "==> 跳过 WebAPI：$webApiSolution 不存在（企业组件不随本仓库分发）" -ForegroundColor Yellow
+    }
+
+    # CLI 是开源框架的操作入口，编不过就等于发不出 rs；编译之后接着跑 CLI 测试
     # （test/unit 纯逻辑 + test/e2e 的 mock Admin gRPC），两层都不依赖真引擎。
     # 测试入口统一在 scripts/test-cli.ps1，这里刚 build 完，所以用 -SkipBuild 省一次重复构建。
     if ($SkipCli) {
@@ -70,7 +92,7 @@ try {
         Write-Host "==> 跳过 CLI：$cliDirectory 不存在" -ForegroundColor Yellow
     }
     elseif (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
-        Write-Host "==> 跳过 CLI：本机没有 npm（需要 Node.js >= 18，测试需要 >= 22.15）" -ForegroundColor Yellow
+        Write-Host "==> 跳过 CLI：本机没有 npm（需要 Node.js >= 18）" -ForegroundColor Yellow
     }
     else {
         Push-Location $cliDirectory

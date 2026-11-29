@@ -69,8 +69,8 @@ describe('getCompletions', () => {
   });
 
   it('offers logs flags', () => {
-    assert.deepEqual(values('logs '), ['--node', '-n']);
-    assert.deepEqual(values('logs -'), ['--node', '-n']);
+    assert.deepEqual(values('logs '), ['--all', '-a', '--node', '-n', '--type', '-t']);
+    assert.deepEqual(values('logs -'), ['--all', '-a', '--node', '-n', '--type', '-t']);
   });
 
   it('offers trigger flags', () => {

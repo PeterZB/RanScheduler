@@ -211,6 +211,27 @@ describe('rs one-shot commands against a mock engine', () => {
     assert.ok(server.callCount('streamLogs') >= 1, '应当订阅 StreamLogs');
   }, { timeout: 20000 });
 
+  it('rs logs --all aggregates the discovered node with a node prefix', async () => {
+    const result = await workspace.run(['logs', '--plain', '--seconds', '1', '--all']);
+
+    assert.equal(result.code, 0, `logs --all should exit 0: ${result.stderr}`);
+    expectContains(result.stdout, 'Streaming logs from 1 node(s)');
+    expectContains(result.stdout, '[e2e-node]');
+    expectContains(result.stdout, 'e2e log line A');
+    expectContains(result.stdout, 'e2e log line B');
+  }, { timeout: 20000 });
+
+  it('rs logs --type job shows only job logs and forwards the filter', async () => {
+    const result = await workspace.run(['logs', '--plain', '--seconds', '1', '--type', 'job']);
+
+    assert.equal(result.code, 0, `logs --type job should exit 0: ${result.stderr}`);
+    expectContains(result.stdout, 'e2e log line B');
+    expectNotContains(result.stdout, 'e2e log line A');
+
+    const request = server.lastCall('streamLogs');
+    assert.ok(request, 'should call StreamLogs');
+    assert.equal(request.log_type, 'Job', 'log_type should be forwarded to the engine');
+  }, { timeout: 20000 });
   it('rs stop stops the node, removes its pid record and lets the process exit', async () => {
     const pid = workspace.readPid('e2e-node');
     assert.ok(pid, 'stop 之前节点应当有 pid 记录');

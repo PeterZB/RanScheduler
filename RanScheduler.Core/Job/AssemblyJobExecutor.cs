@@ -315,6 +315,7 @@ namespace RanScheduler.Core.Job
         private static JobExecuteResult InvokeMethodWithErrorHandling(MethodInfo method, IJobExecuteContext context)
         {
             object instance = null;
+            JobOutputCapture.CaptureScope? capture = null;
 
             try
             {
@@ -323,6 +324,9 @@ namespace RanScheduler.Core.Job
                 {
                     instance = CreateInstanceWithDependencies(method.DeclaringType);
                 }
+
+                // 只捕获插件方法体：目标加载/实例化阶段属于引擎日志，不应混进 Job 输出。
+                capture = JobOutputCapture.Begin(context.JobId);
 
                 // 调用方法
                 return (JobExecuteResult)method.Invoke(instance, new object[] { context });
@@ -335,6 +339,11 @@ namespace RanScheduler.Core.Job
             finally
             {
                 DisposeInstance(instance);
+                if (capture != null)
+                {
+                    capture.Dispose();
+                    JobOutputCapture.LogCaptured(context.JobId, capture);
+                }
             }
         }
 

@@ -1,9 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Box, Text, useInput, useApp } from 'ink';
-import { subscribeLogs, LogStreamHandle } from '../services/logStream';
+import { subscribeLogs, subscribeAllLogs, LogStreamHandle, LogTypeFilter } from '../services/logStream';
 
 interface LogStreamProps {
   nodeId?: string;
+  /** 只显示某一类日志；monitor 默认只显示 Job。 */
+  logType?: LogTypeFilter;
+  /** 聚合所有本地节点（每行加 [node-xx] 前缀）。 */
+  allNodes?: boolean;
   /** 退出到调用方（REPL 回到提示符）；一次性命令没传这个，直接退出进程。 */
   onExit?: () => void;
 }
@@ -23,7 +27,7 @@ interface LogLine {
  * 以前读的是本机文件 `logs/<nodeId>.log`（CLI 启动引擎时捕获的 stdout）。两个问题：引擎不在本机时
  * 看不到它的日志；引擎不是 CLI 启动的（运维手工跑起来）也没有那个文件。
  */
-export const LogStream: React.FC<LogStreamProps> = ({ nodeId, onExit }) => {
+export const LogStream: React.FC<LogStreamProps> = ({ nodeId, logType = 'All', allNodes = false, onExit }) => {
   const [logs, setLogs] = useState<LogLine[]>([]);
   const [status, setStatus] = useState<string>('Connecting...');
   const { exit } = useApp();
@@ -33,8 +37,8 @@ export const LogStream: React.FC<LogStreamProps> = ({ nodeId, onExit }) => {
     let handle: LogStreamHandle = { close: () => {} };
     let cancelled = false;
 
-    handle = subscribeLogs(nodeId, {
-      onLine: (text, level) => {
+    const subscription = {
+      onLine: (text: string, level: string) => {
         if (cancelled) return;
         counter.current += 1;
         setLogs((prev) => {
@@ -42,16 +46,20 @@ export const LogStream: React.FC<LogStreamProps> = ({ nodeId, onExit }) => {
           return next.length > MAX_VISIBLE_LINES ? next.slice(next.length - MAX_VISIBLE_LINES) : next;
         });
       },
-      onStatus: (message) => {
+      onStatus: (message: string) => {
         if (!cancelled) setStatus(message);
       },
-    });
+    };
+
+    handle = allNodes
+      ? subscribeAllLogs(subscription, logType)
+      : subscribeLogs(nodeId, subscription, logType);
 
     return () => {
       cancelled = true;
       handle.close();
     };
-  }, [nodeId]);
+  }, [nodeId, logType, allNodes]);
 
   useInput((input) => {
     if (input === 'q' || input === 'Q') {

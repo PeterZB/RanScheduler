@@ -73,7 +73,10 @@ public class JobDistributor : IJobDistributor
 {
     private readonly DistributionStrategy _strategy;
     private readonly int _offlineSeconds;
-    private int _roundRobinIndex = 0;
+
+    // 进程级轮询计数：InternalJobTrigger 每次 firing 都会 new JobDistributor，
+    // 实例字段会从 0 重置，导致 LeastTasks 的 tie-break 永远选同一个候选节点。
+    private static int _roundRobinIndex = 0;
 
     public JobDistributor(ISqlSugarClient db, ClusterConfig config)
     {
@@ -121,9 +124,24 @@ public class JobDistributor : IJobDistributor
         return workers[index].NodeId;
     }
 
-    private static string SelectByLeastTasks(List<ClusterNodeEntity> workers)
+    private string SelectByLeastTasks(List<ClusterNodeEntity> workers)
     {
-        return workers.OrderBy(w => w.TaskCount).First().NodeId;
+        // TaskCount 只代表“当前正在执行”，快速任务在两次心跳之间通常都是 0。
+        // 只按 TaskCount 排序会让 OrderBy 的稳定排序永远选中同一个节点（通常是列表第一个），
+        // 结果是所有任务都压在 node-01 上。负载相同时用轮询 tie-break，保证多 Worker 真正参与。
+        var minTasks = workers.Min(w => w.TaskCount);
+        var candidates = workers
+            .Where(w => w.TaskCount == minTasks)
+            .OrderBy(w => w.NodeId, StringComparer.Ordinal)
+            .ToList();
+
+        if (candidates.Count == 1)
+        {
+            return candidates[0].NodeId;
+        }
+
+        var index = (int)((uint)Interlocked.Increment(ref _roundRobinIndex) % (uint)candidates.Count);
+        return candidates[index].NodeId;
     }
 
     /// <summary>

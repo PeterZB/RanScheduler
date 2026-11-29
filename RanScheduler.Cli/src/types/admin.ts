@@ -17,6 +17,8 @@ export interface EngineStatus {
   uptime_seconds: number;
   running_jobs: number;
   total_jobs: number;
+  executed_jobs?: number;
+  total_executions?: number;
   version: string;
 }
 

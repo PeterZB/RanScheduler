@@ -11,7 +11,7 @@ import { expectContains, expectNotContains } from '../helpers/output';
  *   - 没有引擎在跑时，每条命令都必须给出明确提示，而不是挂住或崩栈；
  *   - 有引擎时，未知节点 / 多节点 stop / 参数校验这些保护性分支要真的生效。
  *
- * 已知限制：Ink 一次性面板执行失败时不会把退出码改成非 0，
+ * 已知限制（见 docs/CLI_TESTING.md）：Ink 一次性面板执行失败时不会把退出码改成非 0，
  * 所以这里对错误输出做断言、对退出码只在明确设计成非 0 的路径（--foreground、logs）上断言。
  */
 describe('rs error handling without a running engine', () => {

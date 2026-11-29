@@ -4,7 +4,7 @@ import { Box, Text } from 'ink';
 interface NodePanelProps {
   nodes: any[];
   active: boolean;
-  summary: { running: number; total: number; totalJobs: number; runningJobs: number };
+  summary: { running: number; total: number; totalJobs: number; executedJobs: number; executions: number };
 }
 
 export const NodePanel: React.FC<NodePanelProps> = ({ nodes, active, summary }) => {
@@ -13,18 +13,18 @@ export const NodePanel: React.FC<NodePanelProps> = ({ nodes, active, summary }) 
       <Text bold underline={active} color={active ? 'cyan' : 'white'}>
         Nodes ({summary.running}/{summary.total})
       </Text>
-      
+
       <Box marginY={1} flexDirection="column">
-        <Text dimColor>Total Jobs: {summary.totalJobs}  ·  Running: {summary.runningJobs}</Text>
+        <Text dimColor>Active Jobs: {summary.totalJobs} (cluster-wide)</Text>
       </Box>
 
       {nodes.length === 0 && (
         <Text dimColor>No nodes</Text>
       )}
-      
+
       {nodes.map((node) => {
-        const totalJobs = node.totalJobs ?? node.total_jobs ?? 0;
-        const runningJobs = node.runningJobs ?? node.running_jobs ?? 0;
+        const executedJobs = node.executedJobs ?? node.executed_jobs ?? node.runningJobs ?? 0;
+        const executions = node.executions ?? node.total_executions ?? 0;
 
         return (
           <Box key={`${node.nodeId}-${node.adminPort}`} flexDirection="column" marginY={1}>
@@ -35,7 +35,7 @@ export const NodePanel: React.FC<NodePanelProps> = ({ nodes, active, summary }) 
               <Text bold> {node.nodeId}</Text>
             </Box>
             <Text dimColor>  {node.nodeRole || node.node_role}</Text>
-            <Text dimColor>  Jobs: {totalJobs}  ·  Running: {runningJobs}</Text>
+            <Text dimColor>  Ran: {executedJobs}  ·  Executions: {executions}</Text>
           </Box>
         );
       })}

@@ -101,6 +101,7 @@ namespace RanScheduler.Core.Log
                 ["NodeId"] = nodeId,
                 ["LogType"] = "System"
             };
+            message = EnsureMarker(message, "[System]");
             Log(level, message, props, exception);
             PushToBuffer(level, message, nodeId, "System", 0, exception);
         }
@@ -117,8 +118,33 @@ namespace RanScheduler.Core.Log
                 ["LogType"] = "Job",
                 ["JobId"] = jobId
             };
+            message = EnsureJobMarker(message);
             Log(level, message, props, exception);
             PushToBuffer(level, message, nodeId, "Job", jobId, exception);
+        }
+
+        /// <summary>
+        /// 系统日志统一带 <c>[System]</c> 前缀；已经带了的不要重复加。
+        /// </summary>
+        private static string EnsureMarker(string message, string marker)
+        {
+            message ??= string.Empty;
+            return message.StartsWith(marker, StringComparison.OrdinalIgnoreCase)
+                ? message
+                : $"{marker} {message}";
+        }
+
+        /// <summary>
+        /// 任务日志统一带 <c>[Job]</c> 前缀；<c>[JobOutput]</c>/<c>[JobError]</c> 已经是任务标识，保留原样。
+        /// </summary>
+        private static string EnsureJobMarker(string message)
+        {
+            message ??= string.Empty;
+            return message.StartsWith("[Job]", StringComparison.OrdinalIgnoreCase)
+                || message.StartsWith("[JobOutput]", StringComparison.OrdinalIgnoreCase)
+                || message.StartsWith("[JobError]", StringComparison.OrdinalIgnoreCase)
+                ? message
+                : $"[Job] {message}";
         }
 
         /// <summary>
