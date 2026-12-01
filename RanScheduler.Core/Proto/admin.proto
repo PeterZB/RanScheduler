@@ -15,6 +15,7 @@ service AdminService {
     rpc GetSystemMetrics(Empty) returns (SystemMetrics);
     rpc TriggerJob(JobIdRequest) returns (ActionResult);
     rpc AddJob(AddJobRequest) returns (AddJobResult);
+    rpc UpdateJob(UpdateJobRequest) returns (ActionResult);
     rpc RemoveJob(JobIdRequest) returns (ActionResult);
     // 只读：回报引擎实际使用的 DLL 存储（类型 + 解析后的绝对路径 + 是否存在）。
     // WebAPI 用它把"上传存储与引擎读的存储是否同一个目录"从人工对照变成自动检查。
@@ -57,6 +58,23 @@ message AddJobRequest {
     int32 max_retry = 16;
     // 0=Once 1=Cron；默认按 Cron
     int32 run_type = 17;
+    // 外部语言任务（Python/Go/Java）的脚本、二进制或 JAR 路径。
+    string artifact_path = 18;
+    // 外部语言任务的参数 JSON（会写入 JobData，执行时作为 arguments 传给 Runner）。
+    string runtime_args = 19;
+    // 单次执行超时（秒）；0 表示使用全局 job.time_out。
+    int32 timeout_seconds = 20;
+    // 并发策略：0=允许重叠 1=禁止重叠。
+    int32 concurrency_policy = 21;
+}
+
+// 更新任务。patch_json 只携带要修改的字段，未出现的字段保持不变：
+//   {"name":"...","cron":"...","retry":2,"nodes":"node-02,node-03",
+//    "args":"{...}","artifact_path":"...","handler":"...","timeout":30,
+//    "concurrency":1,"active":false,"run_type":1,"description":"..."}
+message UpdateJobRequest {
+    int64 job_id = 1;
+    string patch_json = 2;
 }
 
 message AddJobResult {
@@ -77,6 +95,16 @@ message EngineStatus {
     int32 executed_jobs = 8;
     // 本进程累计执行次数（每次进入执行管线计 1 次）。
     int64 total_executions = 9;
+    // 节点启动时检测到的外部语言运行时。
+    repeated RuntimeCapability runtimes = 10;
+}
+
+message RuntimeCapability {
+    string name = 1;       // python / java / go
+    bool available = 2;
+    string version = 3;    // 版本命令首行
+    string executable = 4; // 实际使用的可执行文件名/路径
+    string error = 5;      // 检测失败原因
 }
 
 message NodeList {
@@ -145,6 +173,8 @@ message LogStreamRequest {
     int32 tail_lines = 3;
     // 日志类型过滤：All / System / Job（空等同 All）。
     string log_type = 4;
+    // 只保留该 Job 的日志；0 表示不过滤。
+    int64 job_id = 5;
 }
 
 message LogEntry {

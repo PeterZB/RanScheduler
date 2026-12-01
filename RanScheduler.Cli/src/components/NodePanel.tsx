@@ -1,5 +1,6 @@
 import React from 'react';
 import { Box, Text } from 'ink';
+import { formatRuntimeLabels } from '../services/nodeDisplay';
 
 interface NodePanelProps {
   nodes: any[];
@@ -25,6 +26,7 @@ export const NodePanel: React.FC<NodePanelProps> = ({ nodes, active, summary }) 
       {nodes.map((node) => {
         const executedJobs = node.executedJobs ?? node.executed_jobs ?? node.runningJobs ?? 0;
         const executions = node.executions ?? node.total_executions ?? 0;
+        const runtimeLabels = formatRuntimeLabels(node.runtimes);
 
         return (
           <Box key={`${node.nodeId}-${node.adminPort}`} flexDirection="column" marginY={1}>
@@ -36,6 +38,9 @@ export const NodePanel: React.FC<NodePanelProps> = ({ nodes, active, summary }) 
             </Box>
             <Text dimColor>  {node.nodeRole || node.node_role}</Text>
             <Text dimColor>  Ran: {executedJobs}  ·  Executions: {executions}</Text>
+            {runtimeLabels && (
+              <Text dimColor>  Runtimes: {runtimeLabels}</Text>
+            )}
           </Box>
         );
       })}

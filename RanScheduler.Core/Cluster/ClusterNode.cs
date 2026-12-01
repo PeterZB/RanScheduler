@@ -1,6 +1,7 @@
 using RanScheduler.Core.Config;
 using RanScheduler.Core.Db;
 using RanScheduler.Core.Db.Tables;
+using RanScheduler.Core.Job;
 using SqlSugar;
 
 namespace RanScheduler.Core.Cluster;
@@ -25,6 +26,17 @@ public class ClusterNode
         Role = NodeRole.Candidate;
         Status = NodeStatus.Online;
         LastHeartbeat = DateTime.UtcNow;
+        Metrics = BuildRuntimeMetrics();
+    }
+
+    private static Dictionary<string, object> BuildRuntimeMetrics()
+    {
+        var metrics = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+        foreach (var runtime in RuntimeDetector.GetCached())
+        {
+            metrics[$"runtime_{runtime.Name}"] = runtime.Available ? runtime.Version : string.Empty;
+        }
+        return metrics;
     }
 
     private SqlSugarClient GetDb()
@@ -42,6 +54,7 @@ public class ClusterNode
             Status = (int)Status,
             LastHeartbeat = DateTime.UtcNow,
             TaskCount = 0,
+            Metrics = System.Text.Json.JsonSerializer.Serialize(Metrics),
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
         };
@@ -64,6 +77,10 @@ public class ClusterNode
         LastHeartbeat = DateTime.UtcNow;
         // 心跳即自愈：曾被判定失联的节点在收到心跳后必须写回 Online，否则会被永久拉黑
         Status = NodeStatus.Online;
+        foreach (var item in BuildRuntimeMetrics())
+        {
+            Metrics[item.Key] = item.Value;
+        }
         var metricsJson = System.Text.Json.JsonSerializer.Serialize(Metrics);
         using var db = GetDb();
         await db.Updateable<ClusterNodeEntity>()

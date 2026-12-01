@@ -27,7 +27,22 @@ export interface AdminStatusLike {
   total_jobs?: number | string;
   executed_jobs?: number | string;
   total_executions?: number | string;
+  runtimes?: Array<{
+    name?: string;
+    available?: boolean;
+    version?: string;
+    executable?: string;
+    error?: string;
+  }>;
   version?: string;
+}
+
+export interface RuntimeCapabilityView {
+  name: string;
+  available: boolean;
+  version: string;
+  executable?: string;
+  error?: string;
 }
 
 export interface DisplayNode {
@@ -44,6 +59,8 @@ export interface DisplayNode {
   executedJobs: number;
   /** 本节点进程累计执行次数（monitor 的 Executions 口径）。 */
   executions: number;
+  /** 节点启动时检测到的 Python/Java/Go 运行时。 */
+  runtimes: RuntimeCapabilityView[];
   totalJobs: number;
   /** 'Running' | 'Offline'，供 NodePanel 上色使用 */
   status: 'Running' | 'Offline';
@@ -81,6 +98,13 @@ export function mergeNodeStatus(discovered: DiscoveredNodeLike, status: AdminSta
     runningJobs: toNumber(status?.running_jobs),
     executedJobs: toNumber(status?.executed_jobs) || toNumber(status?.running_jobs),
     executions: toNumber(status?.total_executions),
+    runtimes: (status?.runtimes ?? []).map((runtime) => ({
+      name: String(runtime?.name ?? '').trim(),
+      available: runtime?.available === true,
+      version: String(runtime?.version ?? '').trim(),
+      executable: runtime?.executable,
+      error: runtime?.error,
+    })).filter((runtime) => runtime.name.length > 0),
     totalJobs: toNumber(status?.total_jobs),
     status: 'Running',
     version: status?.version,
@@ -100,6 +124,7 @@ export function offlineNode(discovered: DiscoveredNodeLike, error?: string): Dis
     runningJobs: 0,
     executedJobs: 0,
     executions: 0,
+    runtimes: [],
     totalJobs: 0,
     status: 'Offline',
     error,
@@ -107,11 +132,60 @@ export function offlineNode(discovered: DiscoveredNodeLike, error?: string): Dis
 }
 
 /**
- * monitor 顶部/底部汇总。
- *
- * `Active Jobs` 是集群共享的任务定义数，每个节点会回报同一个值，**绝不能求和**；
- * `Ran`/`Executions` 是节点本地指标，汇总时求和。
+ * 把运行时能力压成一行展示：Python 3.14.8 · Java ✗ · Go ✗
  */
+export function formatRuntimeLabels(runtimes: RuntimeCapabilityView[] | undefined): string {
+  return (runtimes ?? []).map((runtime) => {
+    const label = runtime.name === 'python'
+      ? 'Python'
+      : runtime.name === 'java'
+        ? 'Java'
+        : runtime.name === 'go'
+          ? 'Go'
+          : runtime.name;
+    if (!runtime.available) {
+      return `${label} ✗`;
+    }
+
+    let version = runtime.version;
+    if (runtime.name === 'python') {
+      version = /(\d+(?:\.\d+)+)/.exec(version)?.[1] ?? version;
+    } else if (runtime.name === 'java') {
+      version = /"([^"]+)"/.exec(version)?.[1] ?? /(\d+(?:\.\d+)+)/.exec(version)?.[1] ?? version;
+    } else if (runtime.name === 'go') {
+      version = /(go\d+(?:\.\d+)*)/.exec(version)?.[1] ?? version;
+    }
+    return `${label} ${version}`.trim();
+  }).join('  ·  ');
+}
+
+/**
+ * status 表格的紧凑列版本：Py 3.14.8 · J✗ · Go。
+ * 状态表必须能塞进 80 列终端，不能再用完整的 “Python / Java” 文案。
+ */
+export function formatRuntimeStatus(runtimes: RuntimeCapabilityView[] | undefined): string {
+  return (runtimes ?? []).map((runtime) => {
+    if (runtime.name === 'python') {
+      if (!runtime.available) return 'Py✗';
+      const version = /(\d+(?:\.\d+)+)/.exec(runtime.version)?.[1] ?? runtime.version;
+      return `Py ${version}`;
+    }
+    if (runtime.name === 'java') {
+      if (!runtime.available) return 'J✗';
+      const version = /"([^"]+)"/.exec(runtime.version)?.[1] ?? /(\d+(?:\.\d+)+)/.exec(runtime.version)?.[1] ?? runtime.version;
+      return `J ${version}`;
+    }
+    if (runtime.name === 'go') {
+      if (!runtime.available) return 'Go✗';
+      if (/^binary/i.test(runtime.version)) return 'Go';
+      const version = /(go\d+(?:\.\d+)*)/.exec(runtime.version)?.[1] ?? runtime.version;
+      return `Go ${version}`;
+    }
+    return `${runtime.name}${runtime.available ? '' : '✗'}`;
+  }).join(' · ');
+}
+
+
 export function summarizeNodes(nodes: DisplayNode[]): {
   running: number;
   activeJobs: number;

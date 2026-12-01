@@ -48,7 +48,8 @@ function formatLogTime(epochMs: number): string {
 export function subscribeLogs(
   nodeId: string | undefined,
   subscription: LogSubscription,
-  logType: LogTypeFilter = 'All'
+  logType: LogTypeFilter = 'All',
+  jobId?: string
 ): LogStreamHandle {
   const nodes = EngineService.getDiscoveredNodes();
   const target = nodeId ? nodes.find((n) => n.nodeId === nodeId) : nodes[0];
@@ -62,7 +63,7 @@ export function subscribeLogs(
     return { close: () => {} };
   }
 
-  return subscribeLogsToTarget(target, subscription, logType);
+  return subscribeLogsToTarget(target, subscription, logType, jobId);
 }
 
 /**
@@ -71,7 +72,8 @@ export function subscribeLogs(
  */
 export function subscribeAllLogs(
   subscription: LogSubscription,
-  logType: LogTypeFilter = 'All'
+  logType: LogTypeFilter = 'All',
+  jobId?: string
 ): LogStreamHandle {
   const nodes = EngineService.getDiscoveredNodes().sort((a, b) => a.nodeId.localeCompare(b.nodeId));
 
@@ -91,7 +93,7 @@ export function subscribeAllLogs(
           subscription.onStatus(`${node.nodeId}: ${message}`);
         }
       },
-    }, logType)
+    }, logType, jobId)
   );
 
   return {
@@ -106,13 +108,14 @@ export function subscribeAllLogs(
 function subscribeLogsToTarget(
   target: { nodeId: string; adminPort: number },
   subscription: LogSubscription,
-  logType: LogTypeFilter
+  logType: LogTypeFilter,
+  jobId?: string
 ): LogStreamHandle {
   const client = new AdminGrpcClient({ host: 'localhost', port: target.adminPort });
   let call: any;
 
   try {
-    call = client.streamLogs(100, target.nodeId, logType);
+    call = client.streamLogs(100, target.nodeId, logType, jobId);
   } catch (err: any) {
     subscription.onStatus(`Failed to open the log stream: ${err.message}`);
     client.close();
@@ -129,6 +132,10 @@ function subscribeLogsToTarget(
       : Number(entry.timestamp ?? 0) * 1000;
     const stamp = timestampMs > 0 ? formatLogTime(timestampMs) : '';
     const jobPart = entry.job_id && entry.job_id !== '0' ? ` [job ${entry.job_id}]` : '';
+    // 老引擎不认 job_id 过滤：客户端再兜底一次，避免把别的任务日志混进来。
+    if (jobId && String(entry.job_id ?? '') !== String(jobId)) {
+      return;
+    }
     const message = String(entry.message ?? '');
     const inferredType = entry.log_type === 'Job' || entry.log_type === 'System'
       ? entry.log_type

@@ -10,6 +10,14 @@
  * 兼容 camelCase 兜底（见 services/systemMetrics.ts）。
  */
 
+export interface RuntimeCapability {
+  name: string;
+  available: boolean;
+  version: string;
+  executable?: string;
+  error?: string;
+}
+
 export interface EngineStatus {
   node_id: string;
   node_role: string;
@@ -19,6 +27,7 @@ export interface EngineStatus {
   total_jobs: number;
   executed_jobs?: number;
   total_executions?: number;
+  runtimes?: RuntimeCapability[];
   version: string;
 }
 

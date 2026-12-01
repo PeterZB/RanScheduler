@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Box, Text, useApp } from 'ink';
 import Spinner from 'ink-spinner';
 import * as CommandExecutor from '../services/CommandExecutor';
+import { exitWithCommandStatus } from '../services/exitCode';
 
 interface TaskPanelProps {
   /** add / list / rm */
@@ -44,8 +45,22 @@ export const TaskPanel: React.FC<TaskPanelProps> = ({ action, flags, rawArgs }) 
         case 'list':
         case 'ls':
           outcome = await CommandExecutor.listTasks(
-            typeof flags.node === 'string' ? flags.node : undefined
+            typeof flags.node === 'string' ? flags.node : undefined,
+            flags.json === true
           );
+          break;
+        case 'history':
+        case 'show':
+          outcome = await CommandExecutor.getTaskHistory(rawArgs ?? []);
+          break;
+        case 'update':
+          outcome = await CommandExecutor.updateTask(rawArgs ?? []);
+          break;
+        case 'enable':
+          outcome = await CommandExecutor.enableTask(rawArgs ?? []);
+          break;
+        case 'disable':
+          outcome = await CommandExecutor.disableTask(rawArgs ?? []);
           break;
         default:
           outcome = {
@@ -53,6 +68,10 @@ export const TaskPanel: React.FC<TaskPanelProps> = ({ action, flags, rawArgs }) 
               `Unknown task action '${action}'.\n` +
               '  task add --name <name> --cron "<expr>" [--type memory|http|dll] [...]\n' +
               '  task list [--node <nodeId>]\n' +
+              '  task show <jobId>\n' +
+              '  task history <jobId> [--limit 20]\n' +
+              '  task update --id <jobId> [--cron ...] [--retry N]\n' +
+              '  task enable|disable --id <jobId>\n' +
               '  task rm --id <jobId>',
             status: 'error',
           };
@@ -60,7 +79,7 @@ export const TaskPanel: React.FC<TaskPanelProps> = ({ action, flags, rawArgs }) 
 
       if (!cancelled) {
         setResult(outcome);
-        setTimeout(() => exit(), 300);
+        setTimeout(() => exitWithCommandStatus(exit, outcome.status), 300);
       }
     };
 

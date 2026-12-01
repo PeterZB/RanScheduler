@@ -189,7 +189,7 @@ describe('rs operates against a three-node distributed cluster', () => {
 
     const result = await fixture.workspace.run(['stop']);
 
-    assert.equal(result.code, 0, result.stderr);
+    assert.notEqual(result.code, 0, result.stderr);
     expectContains(result.stdout, '3 nodes are running');
     expectContains(result.stdout, 'Specify --node');
     for (const nodeId of CLUSTER_NODES) {
@@ -295,7 +295,7 @@ describe('rs reflects post-failover cluster state after the leader dies', () => 
 
   it('the dead leader is no longer addressable by --node', async () => {
     const result = await fixture.workspace.run(['task', 'list', '--node', 'node-01']);
-    assert.equal(result.code, 0, result.stderr);
+    assert.notEqual(result.code, 0, result.stderr);
     expectContains(result.stdout, 'Node node-01 not found');
   });
 

@@ -104,6 +104,7 @@ public class JobDistributor : IJobDistributor
         // 该 firing 直接算失败并消耗重试预算
         var eligible = availableWorkers
             .Where(w => JobNodeEligibility.IsEligible(allowedNodes, w.NodeId))
+            .Where(w => JobRuntimeEligibility.IsEligible(job, w))
             .ToList();
 
         if (eligible.Count == 0) return null;

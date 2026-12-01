@@ -38,11 +38,26 @@ describe('rs one-shot commands against a mock engine', () => {
     expectContains(result.stdout, 'e2e-node');
     expectContains(result.stdout, 'Single');
     expectContains(result.stdout, 'Running');
-    expectContains(result.stdout, '1/3');
+    expectContains(result.stdout, 'Active');
+    expectContains(result.stdout, 'Ran');
+    expectContains(result.stdout, '3');
+    expectContains(result.stdout, '1');
+    expectNotContains(result.stdout, 'Jobs ran/all');
     expectNotContains(result.stdout, 'No nodes running');
     expectNotContains(result.stdout, 'Offline');
     // 状态来自 gRPC，而不是"pid 文件在就算活着"
     assert.ok(server.callCount('getStatus') >= 1, 'status 应当调用 GetStatus');
+  });
+
+  it('rs status no longer renders the runtime column', async () => {
+    server.state.status.runtimes = [
+      { name: 'python', available: true, version: 'Python 3.14.8' },
+      { name: 'java', available: false, version: '' },
+    ];
+    const result = await workspace.run(['status']);
+    assert.equal(result.code, 0, result.stderr);
+    expectNotContains(result.stdout, 'Runtimes');
+    expectNotContains(result.stdout, 'Py 3.14.8');
   });
 
   it('rs task list renders jobs with type, name and local next-trigger time', async () => {
@@ -66,6 +81,63 @@ describe('rs one-shot commands against a mock engine', () => {
     assert.equal(result.code, 0, result.stderr);
     expectContains(result.stdout, '2 job(s) on e2e-node');
   });
+
+  it('rs status --json emits machine-readable nodes', async () => {
+    const result = await workspace.run(['status', '--json']);
+    assert.equal(result.code, 0, result.stderr);
+    const parsed = JSON.parse(result.stdout.slice(result.stdout.indexOf('{')));
+    assert.equal(parsed.nodes.length, 1);
+    assert.equal(parsed.nodes[0].nodeId, 'e2e-node');
+  });
+
+  it('rs task list --json emits the raw job list', async () => {
+    const result = await workspace.run(['task', 'list', '--json', '--node', 'e2e-node']);
+    assert.equal(result.code, 0, result.stderr);
+    const parsed = JSON.parse(result.stdout.slice(result.stdout.indexOf('[')));
+    assert.equal(parsed.length, 2);
+    assert.equal(parsed[0].job_name, 'e2e-job-memory');
+  });
+
+  it('rs doctor checks the running node and runtimes', async () => {
+    const result = await workspace.run(['doctor']);
+    assert.equal(result.code, 0, result.stderr);
+    expectContains(result.stdout, 'RanScheduler Doctor');
+    expectContains(result.stdout, 'e2e-node Admin reachable');
+  });
+
+  it('rs trigger --wait reports the completed execution', async () => {
+    server.state.history = {
+      job_id: '1759000000000001',
+      job_name: 'e2e-job-memory',
+      executions: [
+        {
+          timestamp: String(Math.floor(Date.now() / 1000)),
+          status: 'Completed',
+          node_id: 'e2e-node',
+          execution_time_ms: '42',
+          log: 'wait-ok',
+        },
+      ],
+    };
+
+    const result = await workspace.run(['trigger', '--job', '1759000000000001', '--wait', '--node', 'e2e-node']);
+
+    assert.equal(result.code, 0, result.stderr);
+    expectContains(result.stdout, 'Completed');
+    expectContains(result.stdout, 'wait-ok');
+  }, { timeout: 40000 });
+
+  it('rs task history --json emits raw execution records', async () => {
+    server.state.history = {
+      job_id: '1759000000000001',
+      job_name: 'e2e-job-memory',
+      executions: [{ timestamp: '1795000000', status: 'Completed', node_id: 'e2e-node', execution_time_ms: '7', log: 'ok' }],
+    };
+    const result = await workspace.run(['task', 'history', '1759000000000001', '--json', '--node', 'e2e-node']);
+    assert.equal(result.code, 0, result.stderr);
+    const parsed = JSON.parse(result.stdout.slice(result.stdout.indexOf('{')));
+    assert.equal(parsed.executions[0].status, 'Completed');
+  }, { timeout: 20000 });
 
   it('rs task add keeps the full cron expression and sends snake_case fields', async () => {
     const result = await workspace.run([
@@ -170,6 +242,99 @@ describe('rs one-shot commands against a mock engine', () => {
     assert.equal(request.handler_name, 'My.Jobs.Ping::Run');
   }, { timeout: 20000 });
 
+  it('rs task add maps external Python flags', async () => {
+    const result = await workspace.run([
+      'task',
+      'add',
+      '--name',
+      'e2e-python',
+      '--cron',
+      '0/20 * * * * ?',
+      '--type',
+      'python',
+      '--script',
+      'D:/jobs/sample.py',
+      '--entry',
+      'execute',
+      '--args-json',
+      '{"env":"test"}',
+    ]);
+
+    assert.equal(result.code, 0, `task add python should exit 0: ${result.stderr}`);
+    expectContains(result.stdout, 'Type: PythonScript');
+
+    const request = server.lastCall('addJob');
+    assert.ok(request);
+    assert.equal(request.job_type, 'PythonScript');
+    assert.equal(request.artifact_path, 'D:/jobs/sample.py');
+    assert.equal(request.handler_name, 'execute');
+    assert.equal(request.runtime_args, '{"env":"test"}');
+  }, { timeout: 20000 });
+
+  it('rs task add maps timeout, once and concurrency', async () => {
+    const result = await workspace.run([
+      'task', 'add', '--name', 'e2e-schedule-options', '--cron', '0/10 * * * * ?',
+      '--timeout', '45', '--once', '--concurrency', 'forbid', '--node', 'e2e-node',
+    ]);
+    assert.equal(result.code, 0, result.stderr);
+    const request = server.lastCall('addJob');
+    assert.equal(request.timeout_seconds, 45);
+    assert.equal(request.concurrency_policy, 1);
+    assert.equal(request.run_type, 0);
+  }, { timeout: 20000 });
+
+  it('rs task history renders executions and sends the real job id', async () => {
+    server.state.history = {
+      job_id: '1759000000000001',
+      job_name: 'e2e-job-memory',
+      executions: [
+        { timestamp: '1795000000', status: 'Completed', node_id: 'e2e-node', execution_time_ms: '120', log: 'ok' },
+        { timestamp: '1795000060', status: 'Failed', node_id: 'e2e-node', execution_time_ms: '0', log: 'boom' },
+      ],
+    };
+
+    const result = await workspace.run(['task', 'history', '1759000000000001', '--node', 'e2e-node']);
+
+    assert.equal(result.code, 0, result.stderr);
+    expectContains(result.stdout, 'e2e-job-memory');
+    expectContains(result.stdout, 'Completed');
+    expectContains(result.stdout, 'Failed');
+    expectContains(result.stdout, 'boom');
+    assert.equal(server.lastCall('getJobHistory').job_id, '1759000000000001');
+  }, { timeout: 20000 });
+
+  it('rs task update sends only the requested patch fields', async () => {
+    const result = await workspace.run([
+      'task', 'update', '--id', '1759000000000001',
+      '--cron', '0 0/5 * * * ?', '--retry', '4', '--timeout', '60',
+      '--concurrency', 'forbid', '--nodes', 'node-02,node-03',
+      '--args-json', '{"k":1}', '--node', 'e2e-node',
+    ]);
+
+    assert.equal(result.code, 0, result.stderr);
+    const request = server.lastCall('updateJob');
+    assert.equal(request.job_id, '1759000000000001');
+    const patch = JSON.parse(request.patch_json);
+    assert.deepEqual(patch, {
+      cron: '0 0/5 * * * ?',
+      retry: 4,
+      timeout: 60,
+      concurrency: 1,
+      nodes: 'node-02,node-03',
+      args: '{"k":1}',
+    });
+  }, { timeout: 20000 });
+
+  it('rs task enable and disable set active without replacing the job', async () => {
+    const disable = await workspace.run(['task', 'disable', '--id', '1759000000000001', '--node', 'e2e-node']);
+    assert.equal(disable.code, 0, disable.stderr);
+    assert.deepEqual(JSON.parse(server.lastCall('updateJob').patch_json), { active: false });
+
+    const enable = await workspace.run(['task', 'enable', '--id', '1759000000000001', '--node', 'e2e-node']);
+    assert.equal(enable.code, 0, enable.stderr);
+    assert.deepEqual(JSON.parse(server.lastCall('updateJob').patch_json), { active: true });
+  }, { timeout: 20000 });
+
   it('rs trigger sends the real job id (not 0) and supports -j', async () => {
     const first = await workspace.run(['trigger', '--job', '1759000000000001']);
     assert.equal(first.code, 0, `trigger 应以 0 退出：${first.stderr}`);
@@ -231,6 +396,17 @@ describe('rs one-shot commands against a mock engine', () => {
     const request = server.lastCall('streamLogs');
     assert.ok(request, 'should call StreamLogs');
     assert.equal(request.log_type, 'Job', 'log_type should be forwarded to the engine');
+  }, { timeout: 20000 });
+
+  it('rs logs --job forwards the job filter and hides other jobs', async () => {
+    const result = await workspace.run(['logs', '--plain', '--seconds', '1', '--job', '1759000000000001']);
+
+    assert.equal(result.code, 0, result.stderr);
+    const request = server.lastCall('streamLogs');
+    assert.equal(request.job_id, '1759000000000001');
+    // mock 日志的 job_id 是 0，客户端兜底过滤后不应显示出来
+    expectNotContains(result.stdout, 'e2e log line A');
+    expectNotContains(result.stdout, 'e2e log line B');
   }, { timeout: 20000 });
   it('rs stop stops the node, removes its pid record and lets the process exit', async () => {
     const pid = workspace.readPid('e2e-node');

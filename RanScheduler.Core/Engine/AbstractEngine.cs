@@ -25,6 +25,14 @@ namespace RanScheduler.Core.Engine
         public EngineRunMode RunMode { get; set; }
 
         /// <summary>
+        /// 节点启动时检测到的外部语言运行时（Python/Java/Go），供 Admin 节点界面展示。
+        /// 静态检测一次，避免每次状态查询都拉起版本命令。
+        /// </summary>
+        private static readonly IReadOnlyList<RuntimeInfo> RuntimeCapabilitiesDetected = RuntimeDetector.GetCached();
+
+        public IReadOnlyList<RuntimeInfo> RuntimeCapabilities => RuntimeCapabilitiesDetected;
+
+        /// <summary>
         /// 有到期任务时的扫描间隔。
         /// </summary>
         public TimeSpan BusyScanInterval { get; set; } = TimeSpan.FromSeconds(1);
@@ -66,6 +74,9 @@ namespace RanScheduler.Core.Engine
         public AbstractEngine(string filePath = "")
         {
             // Configuration loading can be added here if filePath is provided
+            var detected = string.Join(", ", RuntimeCapabilities.Select(r =>
+                r.Available ? $"{r.Name}={r.Version}" : $"{r.Name}=missing"));
+            LoggerManager.LogSystem(LogLevel.Information, $"[System] Runtime detection: {detected}");
         }
         private TaskSupervisor? _taskSupervisor;
 

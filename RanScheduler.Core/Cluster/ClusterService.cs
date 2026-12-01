@@ -121,6 +121,10 @@ public class ClusterService : ClusterNodeServiceBase
                 node.Status = (int)NodeStatus.Online;
                 node.LastHeartbeat = DateTime.UtcNow;
                 node.TaskCount = request.TaskCount;
+                if (request.Metrics.Count > 0)
+                {
+                    node.Metrics = System.Text.Json.JsonSerializer.Serialize(request.Metrics);
+                }
                 node.UpdatedAt = DateTime.UtcNow;
                 await db.Updateable(node).ExecuteCommandAsync();
             }

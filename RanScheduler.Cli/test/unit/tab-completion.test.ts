@@ -69,12 +69,12 @@ describe('getCompletions', () => {
   });
 
   it('offers logs flags', () => {
-    assert.deepEqual(values('logs '), ['--all', '-a', '--node', '-n', '--type', '-t']);
-    assert.deepEqual(values('logs -'), ['--all', '-a', '--node', '-n', '--type', '-t']);
+    assert.deepEqual(values('logs '), ['--all', '-a', '--node', '-n', '--type', '-t', '--job', '-j']);
+    assert.deepEqual(values('logs -'), ['--all', '-a', '--node', '-n', '--type', '-t', '--job', '-j']);
   });
 
   it('offers trigger flags', () => {
-    assert.deepEqual(values('trigger '), ['--job', '-j', '--node', '-n']);
+    assert.deepEqual(values('trigger '), ['--job', '-j', '--node', '-n', '--wait']);
   });
 
   it('filters flags case-insensitively', () => {
