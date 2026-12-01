@@ -37,6 +37,7 @@ export const ReplShell: React.FC = () => {
   const [historyIndex, setHistoryIndex] = useState(-1);
   const [showLogo, setShowLogo] = useState(true);
   const [logNodeId, setLogNodeId] = useState<string>('');
+  const [logJobId, setLogJobId] = useState<string>('');
   const [logType, setLogType] = useState<LogTypeFilter>('All');
   const [logAllNodes, setLogAllNodes] = useState(false);
   const [completions, setCompletions] = useState<CompletionSuggestion[]>([]);
@@ -110,15 +111,22 @@ export const ReplShell: React.FC = () => {
           });
           break;
         case 'status':
-          result = await CommandExecutor.getStatus();
+          result = await CommandExecutor.getStatus(cmd.flags.json === true);
+          break;
+        case 'doctor':
+          result = await CommandExecutor.doctor();
           break;
         case 'restart':
-          result = await CommandExecutor.restartNode(resolveConfigFileFromParsed(cmd) ?? '');
+          result = await CommandExecutor.restartNode(
+            resolveConfigFileFromParsed(cmd) ?? '',
+            typeof cmd.flags.node === 'string' ? cmd.flags.node : undefined
+          );
           break;
         case 'trigger':
           result = await CommandExecutor.triggerJob(
             String(cmd.flags.job || cmd.flags.j || ''),
-            String(cmd.flags.node || cmd.flags.n || '')
+            String(cmd.flags.node || cmd.flags.n || ''),
+            cmd.flags.wait === true
           );
           break;
         default:
@@ -178,14 +186,27 @@ export const ReplShell: React.FC = () => {
         result = await CommandExecutor.removeTask(raw.replace(/^task\s+\w+\s*/i, ''));
       } else if (action === 'list' || action === 'ls') {
         result = await CommandExecutor.listTasks(
-          typeof cmd.flags.node === 'string' ? cmd.flags.node : undefined
+          typeof cmd.flags.node === 'string' ? cmd.flags.node : undefined,
+          cmd.flags.json === true
         );
+      } else if (action === 'history' || action === 'show') {
+        result = await CommandExecutor.getTaskHistory(raw.replace(/^task\s+\w+\s*/i, ''));
+      } else if (action === 'update') {
+        result = await CommandExecutor.updateTask(raw.replace(/^task\s+\w+\s*/i, ''));
+      } else if (action === 'enable') {
+        result = await CommandExecutor.enableTask(raw.replace(/^task\s+\w+\s*/i, ''));
+      } else if (action === 'disable') {
+        result = await CommandExecutor.disableTask(raw.replace(/^task\s+\w+\s*/i, ''));
       } else {
         result = {
           output:
             `Unknown task action '${action}'.\n` +
             '  task add --name <name> --cron "<expr>" [--type memory|http|dll]\n' +
             '  task list\n' +
+            '  task show <jobId>\n' +
+            '  task history <jobId> [--limit 20]\n' +
+            '  task update --id <jobId> [...]\n' +
+            '  task enable|disable --id <jobId>\n' +
             '  task rm --id <jobId>',
           status: 'error',
         };
@@ -197,6 +218,7 @@ export const ReplShell: React.FC = () => {
 
     if (cmd.name === 'logs') {
       setLogNodeId(String(cmd.flags.node || cmd.flags.n || ''));
+      setLogJobId(String(cmd.flags.job || cmd.flags.j || ''));
       setLogType(normalizeLogType(cmd.flags.type || cmd.flags.t));
       setLogAllNodes(cmd.flags.all === true || cmd.flags.a === true);
       setMode('logs');
@@ -361,7 +383,7 @@ export const ReplShell: React.FC = () => {
   }
 
   if (mode === 'logs') {
-    return <LogStream nodeId={logNodeId} logType={logType} allNodes={logAllNodes} onExit={() => setMode('shell')} />;
+    return <LogStream nodeId={logNodeId} jobId={logJobId} logType={logType} allNodes={logAllNodes} onExit={() => setMode('shell')} />;
   }
 
   if (mode === 'wizard') {

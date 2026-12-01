@@ -4,6 +4,8 @@ import { subscribeLogs, subscribeAllLogs, LogStreamHandle, LogTypeFilter } from 
 
 interface LogStreamProps {
   nodeId?: string;
+  /** 只看某个 Job 的日志；空表示全部。 */
+  jobId?: string;
   /** 只显示某一类日志；monitor 默认只显示 Job。 */
   logType?: LogTypeFilter;
   /** 聚合所有本地节点（每行加 [node-xx] 前缀）。 */
@@ -27,7 +29,7 @@ interface LogLine {
  * 以前读的是本机文件 `logs/<nodeId>.log`（CLI 启动引擎时捕获的 stdout）。两个问题：引擎不在本机时
  * 看不到它的日志；引擎不是 CLI 启动的（运维手工跑起来）也没有那个文件。
  */
-export const LogStream: React.FC<LogStreamProps> = ({ nodeId, logType = 'All', allNodes = false, onExit }) => {
+export const LogStream: React.FC<LogStreamProps> = ({ nodeId, jobId, logType = 'All', allNodes = false, onExit }) => {
   const [logs, setLogs] = useState<LogLine[]>([]);
   const [status, setStatus] = useState<string>('Connecting...');
   const { exit } = useApp();
@@ -52,14 +54,14 @@ export const LogStream: React.FC<LogStreamProps> = ({ nodeId, logType = 'All', a
     };
 
     handle = allNodes
-      ? subscribeAllLogs(subscription, logType)
-      : subscribeLogs(nodeId, subscription, logType);
+      ? subscribeAllLogs(subscription, logType, jobId)
+      : subscribeLogs(nodeId, subscription, logType, jobId);
 
     return () => {
       cancelled = true;
       handle.close();
     };
-  }, [nodeId, logType, allNodes]);
+  }, [nodeId, jobId, logType, allNodes]);
 
   useInput((input) => {
     if (input === 'q' || input === 'Q') {

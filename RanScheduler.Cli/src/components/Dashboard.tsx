@@ -7,7 +7,7 @@ import { LogStream } from './LogStream';
 import { SystemChart } from './SystemChart';
 import { EngineService } from '../services/engineService';
 import { AdminGrpcClient } from '../services/grpcClient';
-import { DisplayNode, mergeNodeStatus, offlineNode, summarizeNodes } from '../services/nodeDisplay';
+import { DisplayNode, mergeNodeStatus, offlineNode, summarizeNodes, formatRuntimeLabels } from '../services/nodeDisplay';
 
 type PanelType = 'nodes' | 'jobs' | 'logs' | 'system';
 
@@ -124,6 +124,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ onExit }) => {
                     <Text dimColor>Ran: {n.executedJobs}  ·  Executions: {n.executions}  </Text>
                     <Text dimColor>Uptime: {n.uptimeSeconds}s</Text>
                   </Box>
+                  {formatRuntimeLabels(n.runtimes) && (
+                    <Text dimColor>Runtimes: {formatRuntimeLabels(n.runtimes)}</Text>
+                  )}
                   {n.error && <Text color="red">Error: {n.error}</Text>}
                 </Box>
                 );

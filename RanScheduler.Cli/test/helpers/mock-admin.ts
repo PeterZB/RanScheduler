@@ -30,8 +30,12 @@ export interface MockAdminState {
   status: any;
   /** GetJobs 的返回值 */
   jobs: any[];
+  /** GetJobHistory 的返回值 */
+  history: any;
   /** AddJob 的返回值构造函数（默认成功） */
   addJob: (request: any) => any;
+  /** UpdateJob 的返回值构造函数 */
+  updateJob: (request: any) => any;
   /** RemoveJob 的返回值构造函数 */
   removeJob: (request: any) => any;
   /** TriggerJob 的返回值构造函数 */
@@ -102,11 +106,13 @@ export class MockAdminServer {
   readonly state: MockAdminState = {
     status: defaultStatus(),
     jobs: defaultJobs(),
+    history: { job_id: '0', job_name: '', executions: [] },
     addJob: () => ({
       success: true,
       message: 'Job 1759000000000099 added successfully',
       job_id: '1759000000000099',
     }),
+    updateJob: (request: any) => ({ success: true, message: `Job ${request.job_id} updated` }),
     removeJob: (request: any) => ({ success: true, message: `Job ${request.job_id} removed` }),
     triggerJob: (request: any) => ({ success: true, message: `Job ${request.job_id} triggered` }),
     logEntries: [
@@ -144,7 +150,7 @@ export class MockAdminServer {
       },
       getJobHistory: (call: any, callback: any) => {
         this.record('getJobHistory', call.request);
-        callback(null, {});
+        callback(null, this.state.history);
       },
       getSystemMetrics: (_call: any, callback: any) => {
         this.record('getSystemMetrics', _call.request);
@@ -157,6 +163,10 @@ export class MockAdminServer {
       addJob: (call: any, callback: any) => {
         this.record('addJob', call.request);
         callback(null, this.state.addJob(call.request));
+      },
+      updateJob: (call: any, callback: any) => {
+        this.record('updateJob', call.request);
+        callback(null, this.state.updateJob(call.request));
       },
       removeJob: (call: any, callback: any) => {
         this.record('removeJob', call.request);

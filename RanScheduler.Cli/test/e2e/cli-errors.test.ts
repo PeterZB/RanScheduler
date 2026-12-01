@@ -35,23 +35,23 @@ describe('rs error handling without a running engine', () => {
 
   it('rs task list explains how to start an engine', async () => {
     const result = await workspace.run(['task', 'list']);
-    assert.equal(result.code, 0, result.stderr);
+    assert.notEqual(result.code, 0, result.stderr);
     expectContains(result.stdout, 'No nodes running. Start one with `start --config <file>`');
   });
 
   it('rs task add/rm report that no node is running', async () => {
     const added = await workspace.run(['task', 'add', '--name', 'x', '--cron', '0/5 * * * * ?']);
-    assert.equal(added.code, 0, added.stderr);
+    assert.notEqual(added.code, 0, added.stderr);
     expectContains(added.stdout, 'No nodes running. Start one with `start --config <file>`');
 
     const removed = await workspace.run(['task', 'rm', '--id', '1']);
-    assert.equal(removed.code, 0, removed.stderr);
+    assert.notEqual(removed.code, 0, removed.stderr);
     expectContains(removed.stdout, 'No nodes running. Start one with `start --config <file>`');
   }, { timeout: 20000 });
 
   it('rs trigger reports no nodes', async () => {
     const result = await workspace.run(['trigger', '--job', '1']);
-    assert.equal(result.code, 0, result.stderr);
+    assert.notEqual(result.code, 0, result.stderr);
     expectContains(result.stdout, 'No nodes running');
   });
 
@@ -63,7 +63,7 @@ describe('rs error handling without a running engine', () => {
 
   it('rs restart reports that there is nothing to restart', async () => {
     const result = await workspace.run(['restart'], { timeoutMs: 15000 });
-    assert.equal(result.code, 0, result.stderr);
+    assert.notEqual(result.code, 0, result.stderr);
     expectContains(result.stdout, 'No running nodes to restart');
   });
 
@@ -82,29 +82,29 @@ describe('rs error handling without a running engine', () => {
 
   it('rs task add validates required flags before connecting', async () => {
     const missingName = await workspace.run(['task', 'add', '--cron', '0/5 * * * * ?']);
-    assert.equal(missingName.code, 0, missingName.stderr);
+    assert.notEqual(missingName.code, 0, missingName.stderr);
     expectContains(missingName.stdout, 'Missing --name');
 
     const missingCron = await workspace.run(['task', 'add', '--name', 'x']);
-    assert.equal(missingCron.code, 0, missingCron.stderr);
+    assert.notEqual(missingCron.code, 0, missingCron.stderr);
     expectContains(missingCron.stdout, 'Missing --cron');
   }, { timeout: 20000 });
 
   it('rs task rm requires --id', async () => {
     const result = await workspace.run(['task', 'rm']);
-    assert.equal(result.code, 0, result.stderr);
+    assert.notEqual(result.code, 0, result.stderr);
     expectContains(result.stdout, 'Missing --id');
   });
 
   it('rs trigger requires --job', async () => {
     const result = await workspace.run(['trigger']);
-    assert.equal(result.code, 0, result.stderr);
+    assert.notEqual(result.code, 0, result.stderr);
     expectContains(result.stdout, 'Please specify --job');
   });
 
   it('rs task rejects an unknown action', async () => {
     const result = await workspace.run(['task', 'bogus']);
-    assert.equal(result.code, 0, result.stderr);
+    assert.notEqual(result.code, 0, result.stderr);
     expectContains(result.stdout, "Unknown task action 'bogus'");
   });
 
@@ -134,13 +134,12 @@ describe('rs error handling without a running engine', () => {
 
   it('rs start with a missing config renders Start Failed', async () => {
     const result = await workspace.run(['start', '--config', 'missing-config.yaml'], { timeoutMs: 20000 });
-    // 已知限制：Ink 面板失败仍以 0 退出，错误体现在输出里
-    assert.equal(result.code, 0, result.stderr);
+    assert.notEqual(result.code, 0, result.stderr);
     expectContains(result.stdout, 'Start Failed');
     expectContains(result.stdout, 'Config file not found');
   }, { timeout: 25000 });
 
-  it('one-shot command failures should exit non-zero', { todo: 'Ink 面板没有把失败映射到 process.exitCode（已知限制）' }, async () => {
+  it('one-shot command failures should exit non-zero', async () => {
     const result = await workspace.run(['task', 'add', '--cron', '0/5 * * * * ?']);
     assert.notEqual(result.code, 0, '参数错误时应当用非 0 退出码告诉脚本');
   });
@@ -167,40 +166,46 @@ describe('rs guards against unknown nodes and multiple nodes', () => {
 
   it('rs task list rejects an unknown --node', async () => {
     const result = await workspace.run(['task', 'list', '--node', 'ghost']);
-    assert.equal(result.code, 0, result.stderr);
+    assert.notEqual(result.code, 0, result.stderr);
     expectContains(result.stdout, 'Node ghost not found. Running: guard-node');
   });
 
   it('rs trigger rejects an unknown --node', async () => {
     const result = await workspace.run(['trigger', '--job', '1', '--node', 'ghost']);
-    assert.equal(result.code, 0, result.stderr);
+    assert.notEqual(result.code, 0, result.stderr);
     expectContains(result.stdout, 'Node ghost not found');
   });
 
   it('rs stop rejects an unknown --node', async () => {
     const result = await workspace.run(['stop', '--node', 'ghost']);
-    assert.equal(result.code, 0, result.stderr);
+    assert.notEqual(result.code, 0, result.stderr);
     expectContains(result.stdout, 'Node ghost not found. Running: guard-node');
+  });
+
+  it('rs restart rejects an unknown --node', async () => {
+    const result = await workspace.run(['restart', '--node', 'ghost']);
+    assert.notEqual(result.code, 0, result.stderr);
+    expectContains(result.stdout, 'Node ghost not found');
   });
 
   it('rs task add validates http/dll requirements after connecting', async () => {
     const http = await workspace.run([
       'task', 'add', '--name', 'x', '--cron', '0/5 * * * * ?', '--type', 'http',
     ]);
-    assert.equal(http.code, 0, http.stderr);
+    assert.notEqual(http.code, 0, http.stderr);
     expectContains(http.stdout, 'Http tasks need --url');
 
     const dll = await workspace.run([
       'task', 'add', '--name', 'x', '--cron', '0/5 * * * * ?', '--type', 'dll',
     ]);
-    assert.equal(dll.code, 0, dll.stderr);
+    assert.notEqual(dll.code, 0, dll.stderr);
     expectContains(dll.stdout, 'Dll tasks need --assembly');
 
     const auth = await workspace.run([
       'task', 'add', '--name', 'x', '--cron', '0/5 * * * * ?', '--type', 'http',
       '--url', 'http://127.0.0.1:9/x', '--auth', 'bogus',
     ]);
-    assert.equal(auth.code, 0, auth.stderr);
+    assert.notEqual(auth.code, 0, auth.stderr);
     expectContains(auth.stdout, "Unknown --auth 'bogus'");
   }, { timeout: 25000 });
 
@@ -235,7 +240,7 @@ describe('rs guards against unknown nodes and multiple nodes', () => {
     workspace.addNode('guard-node-2');
 
     const result = await workspace.run(['stop']);
-    assert.equal(result.code, 0, result.stderr);
+    assert.notEqual(result.code, 0, result.stderr);
     expectContains(result.stdout, '2 nodes are running');
     expectContains(result.stdout, 'Specify --node');
 

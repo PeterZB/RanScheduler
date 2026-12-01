@@ -2,6 +2,7 @@ import { EngineService, IS_PACKAGED } from './engineService';
 import { AdminGrpcClient } from './grpcClient';
 import { parseArgv, parseCommand } from './CommandParser';
 import { formatLocalDateTime } from './timeFormat';
+import { formatTaskList } from './taskListFormat';
 
 export interface CommandResult {
   output: string;
@@ -90,13 +91,15 @@ export async function stopNodes(options: {
   return { output: lines.join('\n'), status: hasError ? 'error' : 'success' };
 }
 
-export async function getStatus(): Promise<CommandResult> {
+export async function getStatus(json: boolean = false): Promise<CommandResult> {
   const discovered = EngineService.getDiscoveredNodes();
   if (discovered.length === 0) {
-    return {
-      output: 'No nodes running\nUse `start --config <file>` to start an engine',
-      status: 'info',
-    };
+    return json
+      ? { output: JSON.stringify({ nodes: [] }, null, 2), status: 'info' }
+      : {
+          output: 'No nodes running\nUse `start --config <file>` to start an engine',
+          status: 'info',
+        };
   }
 
   const results = await Promise.all(
@@ -114,6 +117,7 @@ export async function getStatus(): Promise<CommandResult> {
           runningJobs: status.running_jobs || 0,
           executedJobs: status.executed_jobs || status.running_jobs || 0,
           totalJobs: status.total_jobs || 0,
+          runtimes: status.runtimes || [],
         };
       } catch (err: any) {
         return {
@@ -125,6 +129,7 @@ export async function getStatus(): Promise<CommandResult> {
           runningJobs: 0,
           executedJobs: 0,
           totalJobs: 0,
+          runtimes: [],
           error: err.message,
         };
       }
@@ -137,36 +142,49 @@ export async function getStatus(): Promise<CommandResult> {
     return `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m`;
   };
 
+  if (json) {
+    return { output: JSON.stringify({ nodes: results }, null, 2), status: 'success' };
+  }
+
   const lines: string[] = [];
-  lines.push('Node           Role       State      Uptime     Jobs      PID');
-  lines.push('─'.repeat(62));
+  lines.push('Node         Role     State      Uptime Active Ran  PID');
+  lines.push('─'.repeat(57));
   for (const n of results) {
     const stateStr = `${n.state === 'Running' ? '●' : '○'} ${n.state}`;
-    const base = [
-      n.nodeId.padEnd(14),
-      n.role.padEnd(10),
-      stateStr.padEnd(10),
-      formatUptime(n.uptime).padEnd(10),
-      `${n.executedJobs}/${n.totalJobs}`.padEnd(9),
-      String(n.pid).padEnd(8),
-    ].join('');
-    lines.push(base + (n.error ? `  [${n.error}]` : ''));
+    const line =
+      n.nodeId.padEnd(13) +
+      n.role.padEnd(9) +
+      stateStr.slice(0, 10).padEnd(11) +
+      formatUptime(n.uptime).padEnd(7) +
+      String(n.totalJobs).padEnd(7) +
+      String(n.executedJobs).padEnd(5) +
+      String(n.pid).padEnd(6);
+    lines.push(line + (n.error ? `  [${n.error}]` : ''));
   }
   return { output: lines.join('\n'), status: 'success' };
 }
 
-export async function restartNode(configFile?: string): Promise<CommandResult> {
+export async function restartNode(configFile?: string, nodeId?: string): Promise<CommandResult> {
   const lines: string[] = [];
   try {
     const nodes = EngineService.getDiscoveredNodes();
     let targetConfig = configFile;
-    let targetNodeId = '';
+    let targetNode = nodeId ? nodes.find((x) => x.nodeId === nodeId) : undefined;
 
-    if (!targetConfig && nodes.length > 0) {
-      targetNodeId = nodes[0].nodeId;
-      // 用节点启动时录下的真实配置路径。旧实现是拼 `<nodeId>.yaml`——配置文件不叫这个名字、
-      // 或者不在 config/ 与仓库根下时（例如临时目录里的绝对路径），重启必然报 Config file not found。
-      targetConfig = nodes[0].configFile ?? `${targetNodeId}.yaml`;
+    if (nodeId && !targetNode) {
+      return {
+        output: `Node ${nodeId} not found. Running: ${nodes.map((n) => n.nodeId).join(', ') || '(none)'}`,
+        status: 'error',
+      };
+    }
+
+    if (!targetNode && !nodeId && nodes.length > 0) {
+      targetNode = nodes[0];
+      targetConfig = targetConfig ?? targetNode.configFile;
+    }
+
+    if (!targetConfig && targetNode) {
+      targetConfig = targetNode.configFile;
     }
 
     if (!targetConfig) {
@@ -174,16 +192,12 @@ export async function restartNode(configFile?: string): Promise<CommandResult> {
     }
 
     lines.push(`Config: ${targetConfig}`);
-
-    if (targetNodeId) {
-      const n = nodes.find((x) => x.nodeId === targetNodeId);
-      if (n) {
-        lines.push(`Stopping ${n.nodeId}...`);
-        await EngineService.stopNode(n.nodeId, false, n.adminPort);
-        lines.push(`✓ ${n.nodeId} stopped`);
-      }
+    if (targetNode) {
+      lines.push(`Stopping ${targetNode.nodeId}...`);
+      await EngineService.stopNode(targetNode.nodeId, false, targetNode.adminPort);
+      lines.push(`✓ ${targetNode.nodeId} stopped`);
     } else {
-      const nodeIdFromConfig = targetConfig.replace('.yaml', '').replace('.yml', '');
+      const nodeIdFromConfig = targetConfig.replace(/\.ya?ml$/i, '');
       const n = nodes.find((x) => x.nodeId === nodeIdFromConfig);
       if (n) {
         lines.push(`Stopping ${n.nodeId}...`);
@@ -202,8 +216,73 @@ export async function restartNode(configFile?: string): Promise<CommandResult> {
     return { output: lines.join('\n'), status: 'error' };
   }
 }
+/**
+ * `rs doctor`：检查本机发现的节点、Admin 连通性、运行时和存储配置。
+ */
+export async function doctor(): Promise<CommandResult> {
+  const nodes = EngineService.getDiscoveredNodes();
+  const lines: string[] = ['RanScheduler Doctor', ''];
 
-export async function triggerJob(jobId: string, nodeId?: string): Promise<CommandResult> {
+  if (nodes.length === 0) {
+    lines.push('[FAIL] No running engine discovered');
+    lines.push('       Start one with: rs start --config <file>');
+    return { output: lines.join('\n'), status: 'error' };
+  }
+
+  lines.push(`[OK]   Discovered ${nodes.length} node(s)`);
+  let reachable = 0;
+  let storageChecked = false;
+
+  for (const node of nodes) {
+    try {
+      const client = new AdminGrpcClient({ host: 'localhost', port: node.adminPort });
+      const status = await client.getStatus();
+      reachable += 1;
+      lines.push(`[OK]   ${node.nodeId} Admin reachable (${status.node_role || 'Unknown'}, ${status.engine_state || 'Unknown'})`);
+
+      const runtimes = status.runtimes || [];
+      for (const runtime of runtimes) {
+        if (runtime.available) {
+          lines.push(`[OK]   ${node.nodeId} runtime ${runtime.name}: ${runtime.version}`);
+        } else {
+          lines.push(`[WARN] ${node.nodeId} runtime ${runtime.name}: missing${runtime.error ? ` (${runtime.error})` : ''}`);
+        }
+      }
+
+      if (!storageChecked) {
+        try {
+          const storage = await client.getStorageInfo();
+          storageChecked = true;
+          if (storage.configured) {
+            lines.push(`[OK]   DLL storage: ${storage.type || 'unknown'} ${storage.path || ''}`);
+            if (!storage.exists) {
+              lines.push('[WARN] DLL storage path does not exist');
+            }
+          } else {
+            lines.push('[INFO] DLL storage: not configured');
+          }
+        } catch (err: any) {
+          lines.push(`[WARN] DLL storage check failed: ${err.message}`);
+        }
+      }
+
+      client.close();
+    } catch (err: any) {
+      lines.push(`[FAIL] ${node.nodeId} Admin unreachable: ${err.message}`);
+    }
+  }
+
+  lines.push('');
+  if (reachable === 0) {
+    lines.push('[FAIL] No node reachable over Admin gRPC');
+    return { output: lines.join('\n'), status: 'error' };
+  }
+
+  lines.push(`[OK]   ${reachable}/${nodes.length} node(s) reachable`);
+  return { output: lines.join('\n'), status: 'success' };
+}
+
+export async function triggerJob(jobId: string, nodeId?: string, wait: boolean = false): Promise<CommandResult> {
   if (!jobId) {
     return { output: 'Please specify --job <jobId>', status: 'error' };
   }
@@ -218,12 +297,45 @@ export async function triggerJob(jobId: string, nodeId?: string): Promise<Comman
     return { output: `Node ${nodeId || '(default)'} not found`, status: 'error' };
   }
 
+  const client = new AdminGrpcClient({ host: 'localhost', port: targetNode.adminPort });
   try {
-    const client = new AdminGrpcClient({ host: 'localhost', port: targetNode.adminPort });
+    const triggeredAt = Math.floor(Date.now() / 1000) - 1;
     const res = await client.triggerJob(jobId);
+    if (res?.success === false) {
+      client.close();
+      return { output: `${targetNode.nodeId}: ${res.message || 'trigger rejected'}`, status: 'error' };
+    }
+
+    if (!wait) {
+      client.close();
+      return { output: `${targetNode.nodeId}: ${res.message || 'OK'}`, status: 'success' };
+    }
+
+    const deadline = Date.now() + 30_000;
+    while (Date.now() < deadline) {
+      const history = await client.getJobHistory(jobId);
+      const records = history.executions || [];
+      const latest = records.find((record: any) =>
+        Number(record.timestamp) >= triggeredAt &&
+        (record.status === 'Completed' || record.status === 'Failed')
+      );
+      if (latest) {
+        const status = latest.status === 'Completed' ? 'success' : 'error';
+        const duration = Number(latest.execution_time_ms) > 0 ? ` ${latest.execution_time_ms}ms` : '';
+        const detail = String(latest.log || '').replace(/\s+/g, ' ').trim();
+        client.close();
+        return {
+          output: `${targetNode.nodeId}: Job ${jobId} ${latest.status}${duration}${detail ? `\n  ${detail.slice(0, 200)}` : ''}`,
+          status,
+        };
+      }
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+
     client.close();
-    return { output: `${targetNode.nodeId}: ${res.message || 'OK'}`, status: 'success' };
+    return { output: `${targetNode.nodeId}: Job ${jobId} triggered, but no result within 30s`, status: 'info' };
   } catch (err: any) {
+    client.close();
     return { output: `${targetNode.nodeId}: ${err.message}`, status: 'error' };
   }
 }
@@ -273,7 +385,7 @@ function toFlags(rawArgs: string | string[]): Record<string, string | boolean> {
  * 数据来自 Admin gRPC 的 GetJobs（引擎把它手上的 DB 任务与内存任务合并后返回），
  * 因此看到的是引擎**现在真的会调度**的任务，而不是库里有哪些行。
  */
-export async function listTasks(nodeId?: string): Promise<CommandResult> {
+export async function listTasks(nodeId?: string, json: boolean = false): Promise<CommandResult> {
   const conn = connectToNode(nodeId);
   if ('error' in conn) return conn.error;
 
@@ -282,30 +394,26 @@ export async function listTasks(nodeId?: string): Promise<CommandResult> {
     conn.client.close();
 
     const jobs = res.jobs || [];
+    if (json) {
+      return { output: JSON.stringify(jobs, null, 2), status: 'success' };
+    }
     if (jobs.length === 0) {
       return { output: `No jobs on ${conn.nodeId}. Add one with \`task add\`.`, status: 'info' };
     }
 
-    const lines: string[] = [];
-    lines.push('ID                Type      Name                           Next trigger            Retry');
-    lines.push('─'.repeat(92));
-    for (const job of jobs) {
-      // proto 用 keepCase: true，字段名就是 proto 里的 snake_case（job_id / job_name …）；
-      // 按 camelCase 取会全是 undefined，表格里只剩一排 undefined
-      lines.push(
-        [
-          // job id 是 15-16 位的毫秒时间戳，列宽不到 17 会和类型挤在一起
-          String(job.job_id ?? job.jobId ?? '-').padEnd(18),
-          String(job.job_type ?? job.jobType ?? '-').padEnd(10),
-          String(job.job_name ?? job.jobName ?? '-').slice(0, 30).padEnd(31),
-          formatLocalDateTime(job.next_trigger ?? job.nextTrigger).slice(0, 23).padEnd(24),
-          String(job.retry_count ?? job.retryCount ?? 0).padEnd(5),
-        ].join('')
-      );
-    }
-    lines.push('');
-    lines.push(`${jobs.length} job(s) on ${conn.nodeId}`);
-    return { output: lines.join('\n'), status: 'success' };
+    let lines = formatTaskList(
+      jobs.map((job: any) => ({
+        id: String(job.job_id ?? job.jobId ?? '-'),
+        type: String(job.job_type ?? job.jobType ?? '-'),
+        name: String(job.job_name ?? job.jobName ?? '-'),
+        status: String(job.status ?? '-'),
+        nextTrigger: String(job.next_trigger ?? job.nextTrigger ?? ''),
+        retry: Number(job.retry_count ?? job.retryCount ?? 0),
+      })),
+      process.stdout.columns || 100
+    );
+    lines += `\n`;
+    return { output: `${lines}${jobs.length} job(s) on ${conn.nodeId}`, status: 'success' };
   } catch (err: any) {
     conn.client.close();
     return { output: `Failed to list jobs: ${err.message}`, status: 'error' };
@@ -337,9 +445,17 @@ export async function addTask(rawArgs: string | string[]): Promise<CommandResult
     return { output: 'Missing --cron. Example: --cron "0/10 * * * * ?" (6 fields: sec min hour day month dow)', status: 'error' };
   }
 
-  const jobType = type === 'memory' ? 'Memory' : type === 'http' ? 'Http' : type === 'dll' ? 'Dll' : '';
+  const jobTypes: Record<string, string> = {
+    memory: 'Memory',
+    http: 'Http',
+    dll: 'Dll',
+    python: 'PythonScript',
+    go: 'Go',
+    java: 'Java',
+  };
+  const jobType = jobTypes[type] || '';
   if (!jobType) {
-    return { output: `Unknown --type '${type}'. Use memory, http or dll.`, status: 'error' };
+    return { output: `Unknown --type '${type}'. Use memory, http, dll, python, go or java.`, status: 'error' };
   }
 
   const conn = connectToNode(flagString(flags, 'node'));
@@ -352,7 +468,22 @@ export async function addTask(rawArgs: string | string[]): Promise<CommandResult
     description: flagString(flags, 'description', 'd'),
     allowedNodes: flagString(flags, 'nodes'),
     maxRetry: parseInt(flagString(flags, 'retry') || '0', 10) || 0,
+    timeoutSeconds: parseInt(flagString(flags, 'timeout') || '0', 10) || 0,
+    concurrencyPolicy: 0,
+    runType: flags.once === true ? 0 : 1,
   };
+
+  if (options.timeoutSeconds < 0) {
+    conn.client.close();
+    return { output: '--timeout must be 0 or a positive number of seconds.', status: 'error' };
+  }
+
+  const concurrency = (flagString(flags, 'concurrency') || 'allow').toLowerCase();
+  if (concurrency !== 'allow' && concurrency !== 'forbid') {
+    conn.client.close();
+    return { output: `Unknown --concurrency '${concurrency}'. Use allow or forbid.`, status: 'error' };
+  }
+  options.concurrencyPolicy = concurrency === 'forbid' ? 1 : 0;
 
   if (jobType === 'Http') {
     options.httpUrl = flagString(flags, 'url');
@@ -390,6 +521,27 @@ export async function addTask(rawArgs: string | string[]): Promise<CommandResult
     }
   }
 
+  if (jobType === 'PythonScript' || jobType === 'Go' || jobType === 'Java') {
+    options.artifactPath =
+      flagString(flags, 'script') ||
+      flagString(flags, 'binary') ||
+      flagString(flags, 'jar') ||
+      flagString(flags, 'path');
+    options.handlerName =
+      flagString(flags, 'entry') ||
+      flagString(flags, 'class');
+    options.runtimeArgs = flagString(flags, 'args-json') || flagString(flags, 'args');
+
+    const artifactFlag = jobType === 'PythonScript' ? '--script' : jobType === 'Go' ? '--binary' : '--jar';
+    if (!options.artifactPath) {
+      conn.client.close();
+      return {
+        output: `${jobType} tasks need ${artifactFlag} <path>.`,
+        status: 'error',
+      };
+    }
+  }
+
   try {
     const res = await conn.client.addJob(options);
     conn.client.close();
@@ -409,6 +561,139 @@ export async function addTask(rawArgs: string | string[]): Promise<CommandResult
     conn.client.close();
     return { output: `Failed to add the job: ${err.message}`, status: 'error' };
   }
+}
+
+/**
+ * `rs task history <jobId>`：读取 Admin.GetJobHistory，显示最近执行记录。
+ */
+export async function getTaskHistory(rawArgs: string | string[]): Promise<CommandResult> {
+  const flags = toFlags(rawArgs);
+  const jobId = flagString(flags, 'id', 'j') || (Array.isArray(rawArgs) ? rawArgs.find((arg) => /^\d+$/.test(arg)) : undefined);
+  if (!jobId) {
+    return { output: 'Missing job id. Example: task history 179602496972363', status: 'error' };
+  }
+
+  const conn = connectToNode(flagString(flags, 'node'));
+  if ('error' in conn) return conn.error;
+
+  try {
+    const history = await conn.client.getJobHistory(jobId);
+    conn.client.close();
+    if (flags.json === true) {
+      return { output: JSON.stringify(history, null, 2), status: 'success' };
+    }
+    const records = history.executions || [];
+    const title = `Job ${history.job_id || jobId}${history.job_name ? ` - ${history.job_name}` : ''}`;
+    if (records.length === 0) {
+      return { output: `${title}\nNo execution history.`, status: 'info' };
+    }
+
+    const limit = Math.max(1, parseInt(flagString(flags, 'limit') || '20', 10) || 20);
+    const lines = [title, `Last ${Math.min(limit, records.length)} execution(s):`, ''];
+    for (const record of records.slice(0, limit)) {
+      const timestamp = Number(record.timestamp) > 0
+        ? formatLocalDateTime(new Date(Number(record.timestamp) * 1000).toISOString())
+        : '-';
+      const duration = Number(record.execution_time_ms) > 0 ? `${record.execution_time_ms}ms` : '-';
+      const status = String(record.status || 'Unknown');
+      const node = String(record.node_id || '-');
+      const result = String(record.log || '').replace(/\s+/g, ' ').trim();
+      lines.push(`${timestamp}  ${status.padEnd(10)}  ${node.padEnd(8)}  ${duration.padEnd(8)}`);
+      if (result) {
+        lines.push(`  ${result.slice(0, 160)}`);
+      }
+    }
+    return { output: lines.join('\n'), status: 'success' };
+  } catch (err: any) {
+    conn.client.close();
+    return { output: `Failed to get job history: ${err.message}`, status: 'error' };
+  }
+}
+
+/**
+ * `rs task update --id ...`：保留 JobId，只更新指定字段。
+ */
+export async function updateTask(rawArgs: string | string[]): Promise<CommandResult> {
+  const flags = toFlags(rawArgs);
+  const jobId = flagString(flags, 'id', 'j');
+  if (!jobId) {
+    return { output: 'Missing --id. Example: task update --id 1796... --cron "0 0/5 * * * ?"', status: 'error' };
+  }
+
+  const patch: Record<string, unknown> = {};
+  const has = (...names: string[]) => names.some((key) => flags[key] !== undefined);
+  const name = flagString(flags, 'name', 'n');
+  const cron = flagString(flags, 'cron', 'c');
+  const description = flagString(flags, 'description', 'd');
+  const retry = flagString(flags, 'retry');
+  const nodes = flagString(flags, 'nodes');
+  const args = flagString(flags, 'args-json') || flagString(flags, 'args');
+  const artifact = flagString(flags, 'artifact') || flagString(flags, 'script') || flagString(flags, 'binary') || flagString(flags, 'jar') || flagString(flags, 'path');
+  const handler = flagString(flags, 'entry') || flagString(flags, 'class') || flagString(flags, 'handler');
+  const timeout = flagString(flags, 'timeout');
+  const concurrency = (flagString(flags, 'concurrency') || '').toLowerCase();
+
+  if (has('name', 'n')) patch.name = name;
+  if (has('cron', 'c')) patch.cron = cron;
+  if (has('description', 'd')) patch.description = description;
+  if (has('retry')) patch.retry = parseInt(retry, 10) || 0;
+  if (has('nodes')) patch.nodes = nodes;
+  if (has('args-json', 'args')) patch.args = args;
+  if (has('artifact', 'script', 'binary', 'jar', 'path')) patch.artifact_path = artifact;
+  if (has('entry', 'class', 'handler')) patch.handler = handler;
+  if (has('timeout')) patch.timeout = parseInt(timeout, 10) || 0;
+  if (concurrency) {
+    if (concurrency !== 'allow' && concurrency !== 'forbid') {
+      return { output: `Unknown --concurrency '${concurrency}'. Use allow or forbid.`, status: 'error' };
+    }
+    patch.concurrency = concurrency === 'forbid' ? 1 : 0;
+  }
+  if (flags.once === true) patch.run_type = 0;
+
+  if (Object.keys(patch).length === 0) {
+    return { output: 'Nothing to update. Pass --name/--cron/--retry/--nodes/--args-json/--timeout/--concurrency.', status: 'error' };
+  }
+
+  const conn = connectToNode(flagString(flags, 'node'));
+  if ('error' in conn) return conn.error;
+  try {
+    const res = await conn.client.updateJob(jobId, patch);
+    conn.client.close();
+    return res.success
+      ? { output: res.message || `Job ${jobId} updated.`, status: 'success' }
+      : { output: res.message || 'The engine rejected the update.', status: 'error' };
+  } catch (err: any) {
+    conn.client.close();
+    return { output: `Failed to update job: ${err.message}`, status: 'error' };
+  }
+}
+
+async function setTaskActive(rawArgs: string | string[], active: boolean): Promise<CommandResult> {
+  const flags = toFlags(rawArgs);
+  const jobId = flagString(flags, 'id', 'j');
+  if (!jobId) {
+    return { output: `Missing --id. Example: task ${active ? 'enable' : 'disable'} --id 1796...`, status: 'error' };
+  }
+  const conn = connectToNode(flagString(flags, 'node'));
+  if ('error' in conn) return conn.error;
+  try {
+    const res = await conn.client.updateJob(jobId, { active });
+    conn.client.close();
+    return res.success
+      ? { output: res.message || `Job ${jobId} ${active ? 'enabled' : 'disabled'}.`, status: 'success' }
+      : { output: res.message || 'The engine rejected the update.', status: 'error' };
+  } catch (err: any) {
+    conn.client.close();
+    return { output: `Failed to ${active ? 'enable' : 'disable'} job: ${err.message}`, status: 'error' };
+  }
+}
+
+export function enableTask(rawArgs: string | string[]): Promise<CommandResult> {
+  return setTaskActive(rawArgs, true);
+}
+
+export function disableTask(rawArgs: string | string[]): Promise<CommandResult> {
+  return setTaskActive(rawArgs, false);
 }
 
 /** `rs task rm --id <jobId>`：删除一个任务（连同它的 HTTP 配置行）。 */

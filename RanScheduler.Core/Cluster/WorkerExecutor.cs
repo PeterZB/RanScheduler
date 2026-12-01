@@ -155,6 +155,10 @@ public class WorkerExecutor : IDisposable
             {
                 ["running_jobs"] = _runningJobs.Count.ToString()
             };
+            foreach (var runtime in RuntimeDetector.GetCached())
+            {
+                metrics[$"runtime_{runtime.Name}"] = runtime.Available ? runtime.Version : string.Empty;
+            }
 
             var response = await _grpcClient.SendHeartbeatAsync(_runningJobs.Count, metrics);
             

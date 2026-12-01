@@ -3,6 +3,7 @@ import { Box, Text, useApp } from 'ink';
 import Spinner from 'ink-spinner';
 import { CommandOutput } from './CommandOutput';
 import * as CommandExecutor from '../services/CommandExecutor';
+import { exitWithCommandStatus } from '../services/exitCode';
 
 interface StopPanelProps {
   force: boolean;
@@ -26,7 +27,7 @@ export const StopPanel: React.FC<StopPanelProps> = ({ force, all, node }) => {
     CommandExecutor.stopNodes({ all, force, node }).then((outcome) => {
       if (!cancelled) {
         setResult(outcome);
-        setTimeout(() => exit(), 300);
+        setTimeout(() => exitWithCommandStatus(exit, outcome.status), 300);
       }
     });
 

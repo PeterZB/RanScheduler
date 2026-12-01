@@ -283,6 +283,12 @@ namespace RanScheduler.Core.Job
                 var httpExecutor = new HttpJobExecutor(httpDb);
                 result = await httpExecutor.ExecuteAsync((TimeJob)readyJob, ct);
             }
+            // 1b2. External process Job（Python / Go / Java）
+            else if (readyJob is TimeJob externalJob
+                     && readyJob.JobSourceType is JobType.PythonScript or JobType.Go or JobType.Java)
+            {
+                result = await ExternalJobExecutor.ExecuteAsync(externalJob, ct);
+            }
             // 1c. Dll Job（Worker 通过 DllFileManager 加载）
             else if (readyJob.JobSourceType == JobType.Dll && dllFileManager != null)
             {

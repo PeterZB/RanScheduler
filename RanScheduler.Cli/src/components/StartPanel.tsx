@@ -3,6 +3,7 @@ import { Box, Text, useApp } from 'ink';
 import Spinner from 'ink-spinner';
 import { CommandOutput } from './CommandOutput';
 import { EngineService, StartPhase } from '../services/engineService';
+import { exitWithCommandStatus } from '../services/exitCode';
 
 interface StartPanelProps {
   configFile: string;
@@ -65,7 +66,7 @@ export const StartPanel: React.FC<StartPanelProps> = ({ configFile }) => {
   useEffect(() => {
     if (result) {
       // 失败时多留一会儿，否则错误信息一闪而过；3 秒足够读完一行错误
-      setTimeout(() => exit(), result.success ? 1200 : 3000);
+      setTimeout(() => exitWithCommandStatus(exit, result.success ? 'success' : 'error'), result.success ? 1200 : 3000);
     }
   }, [result, exit]);
 

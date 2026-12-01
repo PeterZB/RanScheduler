@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
 
-import { mergeNodeStatus, offlineNode, summarizeNodes } from '../../src/services/nodeDisplay';
+import { mergeNodeStatus, offlineNode, summarizeNodes, formatRuntimeLabels, formatRuntimeStatus } from '../../src/services/nodeDisplay';
 
 // `rs monitor` 的节点名必须以引擎自报的 cluster.node_id 为准。
 // 旧版把配置文件名当节点名，于是 `rs start --config cluster.yaml` 在 monitor 里显示
@@ -21,6 +21,10 @@ describe('mergeNodeStatus', () => {
         executed_jobs: '2',
         total_executions: '240',
         total_jobs: '2',
+        runtimes: [
+          { name: 'python', available: true, version: 'Python 3.14.8' },
+          { name: 'java', available: false, version: '', error: 'not found' },
+        ],
         version: '0.2.0.0',
       }
     );
@@ -34,6 +38,9 @@ describe('mergeNodeStatus', () => {
     assert.equal(node.executedJobs, 2);
     assert.equal(node.executions, 240);
     assert.equal(node.totalJobs, 2);
+    assert.equal(node.runtimes.length, 2);
+    assert.equal(formatRuntimeLabels(node.runtimes), 'Python 3.14.8  ·  Java ✗');
+    assert.equal(formatRuntimeStatus(node.runtimes), 'Py 3.14.8 · J✗');
     assert.equal(node.version, '0.2.0.0');
   });
 

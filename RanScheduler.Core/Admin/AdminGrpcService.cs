@@ -9,6 +9,7 @@ using RanScheduler.Core.Engine;
 using RanScheduler.Core.Job;
 using RanScheduler.Core.Log;
 using RanScheduler.Core.Trigger;
+using RanScheduler.Core.Util;
 using RanScheduler.Job;
 using SqlSugar;
 using System;
@@ -16,6 +17,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Threading.Tasks;
 
 namespace RanScheduler.Core.Admin
@@ -78,7 +80,7 @@ namespace RanScheduler.Core.Admin
                 }
             }
 
-            return new EngineStatus
+            var status = new EngineStatus
             {
                 NodeId = _nodeId,
                 NodeRole = role,
@@ -90,6 +92,20 @@ namespace RanScheduler.Core.Admin
                 TotalJobs = activeJobIds.Count,
                 Version = _version
             };
+
+            foreach (var runtime in _engine.RuntimeCapabilities)
+            {
+                status.Runtimes.Add(new RuntimeCapability
+                {
+                    Name = runtime.Name,
+                    Available = runtime.Available,
+                    Version = runtime.Version,
+                    Executable = runtime.Executable,
+                    Error = runtime.Error
+                });
+            }
+
+            return status;
         }
 
         public override Task<ActionResult> StopEngine(StopRequest request, ServerCallContext context)
@@ -205,7 +221,6 @@ namespace RanScheduler.Core.Admin
                 try
                 {
                     var jobs = await _db.Queryable<TimeJob>()
-                        .Where(x => x.JobStatus == 0)
                         .ToListAsync();
 
                     foreach (var job in jobs)
@@ -216,7 +231,9 @@ namespace RanScheduler.Core.Admin
                             JobId = job.JobId,
                             JobName = job.JobName,
                             JobType = job.JobSourceType?.ToString() ?? "Unknown",
-                            Status = "Active",
+                            Status = job.JobStatus == 0
+                                ? "Active"
+                                : job.JobStatus == 3 ? "Completed" : "Inactive",
                             NextTrigger = job.NextReadableTriggerTime ?? "Unknown",
                             RetryCount = job.JobRetry
                         });
@@ -318,6 +335,11 @@ namespace RanScheduler.Core.Admin
                         }
 
                         if (!MatchesLogType(typeFilter, log.LogType))
+                        {
+                            continue;
+                        }
+
+                        if (request.JobId != 0 && log.JobId != request.JobId)
                         {
                             continue;
                         }
@@ -477,10 +499,25 @@ namespace RanScheduler.Core.Admin
             if (jobType == null)
             {
                 return AddJobFailed(
-                    $"Unsupported job type '{request.JobType}'. Use Memory, Dll or Http.");
+                    $"Unsupported job type '{request.JobType}'. Use Memory, Dll, Http, Python, Go or Java.");
             }
 
             var jobKind = jobType.Value;
+
+            if (jobKind is JobType.PythonScript or JobType.Go or JobType.Java)
+            {
+                if (string.IsNullOrWhiteSpace(request.ArtifactPath))
+                {
+                    return AddJobFailed(
+                        "Python/Go/Java jobs need artifact_path: --script <path> / --binary <path> / --jar <path>.");
+                }
+
+                var runtimeError = await ValidateExternalRuntimeAsync(jobKind, request.AllowedNodes);
+                if (runtimeError != null)
+                {
+                    return AddJobFailed(runtimeError);
+                }
+            }
 
             if (jobKind == JobType.Dll)
             {
@@ -541,15 +578,25 @@ namespace RanScheduler.Core.Admin
                 JobSourceType = jobKind,
                 JobStatus = request.IsActive ? 0 : 1,
                 JobRunType = request.RunType == 0 ? RunType.Once : RunType.Cron,
-                JobData = request.Description ?? string.Empty,
+                JobData = jobKind is JobType.PythonScript or JobType.Go or JobType.Java
+                    ? (string.IsNullOrWhiteSpace(request.RuntimeArgs) ? request.Description ?? string.Empty : request.RuntimeArgs)
+                    : request.Description ?? string.Empty,
                 JobAddress = jobKind switch
                 {
                     JobType.Dll => request.AssemblyName.Trim(),
                     JobType.Http => request.HttpUrl.Trim(),
+                    JobType.PythonScript or JobType.Go or JobType.Java => request.ArtifactPath.Trim(),
                     _ => string.Empty
                 },
-                JobFuncName = jobKind == JobType.Dll ? request.HandlerName.Trim() : string.Empty,
+                JobFuncName = jobKind switch
+                {
+                    JobType.Dll => request.HandlerName.Trim(),
+                    JobType.PythonScript or JobType.Java => request.HandlerName?.Trim() ?? string.Empty,
+                    _ => string.Empty
+                },
                 AllowedNodes = string.IsNullOrWhiteSpace(request.AllowedNodes) ? null : request.AllowedNodes.Trim(),
+                JobTimeoutSeconds = Math.Max(0, request.TimeoutSeconds),
+                JobConcurrencyPolicy = request.ConcurrencyPolicy,
                 AddTime = DateTime.UtcNow,
                 UpdateTime = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow
@@ -590,6 +637,291 @@ namespace RanScheduler.Core.Admin
                 Message = $"Job {jobId} ({name}) added.",
                 JobId = jobId
             };
+        }
+
+        /// <summary>
+        /// 更新任务，只修改 patch_json 中出现的字段；保留 JobId 与执行历史。
+        /// </summary>
+        public override async Task<ActionResult> UpdateJob(UpdateJobRequest request, ServerCallContext context)
+        {
+            var hasCachedJob = EngineContext.JobData.ContainsKey(request.JobId.ToString());
+            if (_db == null && !hasCachedJob)
+            {
+                return new ActionResult { Success = false, Message = "This node has no database, so jobs cannot be updated." };
+            }
+
+            if (request.JobId <= 0)
+            {
+                return new ActionResult { Success = false, Message = "job_id is required." };
+            }
+
+            if (string.IsNullOrWhiteSpace(request.PatchJson))
+            {
+                return new ActionResult { Success = false, Message = "patch_json is required." };
+            }
+
+            JsonDocument patch;
+            try
+            {
+                patch = JsonDocument.Parse(request.PatchJson);
+            }
+            catch (Exception ex)
+            {
+                return new ActionResult { Success = false, Message = $"Invalid patch_json: {ex.Message}" };
+            }
+
+            using (patch)
+            {
+                try
+                {
+                    var job = _db == null
+                        ? null
+                        : await _db.Queryable<TimeJob>().FirstAsync(x => x.JobId == request.JobId);
+                    if (job == null)
+                    {
+                        // 内存任务没有独立的数据库行，直接更新 EngineContext。
+                        if (EngineContext.JobData.TryGetValue(request.JobId.ToString(), out var cachedJob)
+                            && cachedJob is TimeJob memoryJob)
+                        {
+                            var memoryRoot = patch.RootElement;
+                            if (TryGetString(memoryRoot, "name", out var memoryName) && !string.IsNullOrWhiteSpace(memoryName))
+                            {
+                                memoryJob.JobName = memoryName.Trim();
+                            }
+                            if (TryGetString(memoryRoot, "cron", out var memoryCron))
+                            {
+                                if (!RanScheduler.Core.Cron.CronExpression.IsValidExpression(memoryCron.Trim()))
+                                {
+                                    return new ActionResult { Success = false, Message = $"Invalid cron expression '{memoryCron}'." };
+                                }
+                                memoryJob.JobCron = memoryCron.Trim();
+                                memoryJob.RefreshNext(DateTimeOffset.UtcNow);
+                            }
+                            if (TryGetInt(memoryRoot, "retry", out var memoryRetry) || TryGetInt(memoryRoot, "max_retry", out memoryRetry))
+                            {
+                                memoryJob.JobRetry = Math.Max(0, memoryRetry);
+                            }
+                            if (TryGetBool(memoryRoot, "active", out var memoryActive))
+                            {
+                                memoryJob.JobStatus = memoryActive ? 0 : 1;
+                            }
+                            if (TryGetInt(memoryRoot, "run_type", out var memoryRunType))
+                            {
+                                memoryJob.JobRunType = memoryRunType == 0 ? RunType.Once : RunType.Cron;
+                            }
+                            EngineContext.UpdateJob(memoryJob);
+                            LoggerManager.LogSystem(LogLevel.Information, $"[Admin] Job {request.JobId} updated (memory).");
+                            return new ActionResult { Success = true, Message = $"Job {request.JobId} updated." };
+                        }
+
+                        return new ActionResult { Success = false, Message = $"Job {request.JobId} not found." };
+                    }
+
+                    var root = patch.RootElement;
+                    var cronChanged = false;
+                    var becameActive = false;
+
+                    if (TryGetString(root, "name", out var name))
+                    {
+                        if (string.IsNullOrWhiteSpace(name))
+                        {
+                            return new ActionResult { Success = false, Message = "name cannot be empty." };
+                        }
+                        job.JobName = name.Trim();
+                    }
+
+                    if (TryGetString(root, "cron", out var cron))
+                    {
+                        if (string.IsNullOrWhiteSpace(cron) || !RanScheduler.Core.Cron.CronExpression.IsValidExpression(cron.Trim()))
+                        {
+                            return new ActionResult { Success = false, Message = $"Invalid cron expression '{cron}'." };
+                        }
+                        job.JobCron = cron.Trim();
+                        cronChanged = true;
+                    }
+
+                    if (TryGetString(root, "description", out var description))
+                    {
+                        if (job.JobSourceType is not (JobType.PythonScript or JobType.Go or JobType.Java))
+                        {
+                            job.JobData = description;
+                        }
+                    }
+
+                    if (TryGetInt(root, "retry", out var retry) || TryGetInt(root, "max_retry", out retry))
+                    {
+                        job.JobRetry = Math.Max(0, retry);
+                    }
+
+                    if (TryGetString(root, "nodes", out var nodes) || TryGetString(root, "allowed_nodes", out nodes))
+                    {
+                        job.AllowedNodes = string.IsNullOrWhiteSpace(nodes) ? null : nodes.Trim();
+                    }
+
+                    if (TryGetString(root, "artifact_path", out var artifactPath))
+                    {
+                        if (job.JobSourceType is JobType.PythonScript or JobType.Go or JobType.Java)
+                        {
+                            if (string.IsNullOrWhiteSpace(artifactPath))
+                            {
+                                return new ActionResult { Success = false, Message = "artifact_path cannot be empty." };
+                            }
+                            job.JobAddress = artifactPath.Trim();
+                        }
+                    }
+
+                    if (TryGetString(root, "handler", out var handler))
+                    {
+                        job.JobFuncName = handler.Trim();
+                    }
+
+                    if (TryGetString(root, "args", out var args) || TryGetString(root, "runtime_args", out args))
+                    {
+                        job.JobData = args;
+                    }
+
+                    if (TryGetInt(root, "timeout", out var timeout) || TryGetInt(root, "timeout_seconds", out timeout))
+                    {
+                        job.JobTimeoutSeconds = Math.Max(0, timeout);
+                    }
+
+                    if (TryGetInt(root, "concurrency", out var concurrency) || TryGetInt(root, "concurrency_policy", out concurrency))
+                    {
+                        job.JobConcurrencyPolicy = concurrency == 1 ? 1 : 0;
+                    }
+
+                    if (TryGetInt(root, "run_type", out var runType))
+                    {
+                        job.JobRunType = runType == 0 ? RunType.Once : RunType.Cron;
+                    }
+
+                    if (TryGetBool(root, "active", out var active))
+                    {
+                        job.JobStatus = active ? 0 : 1;
+                        becameActive = active;
+                    }
+
+                    if (cronChanged || becameActive)
+                    {
+                        job.RefreshNext(DateTimeOffset.UtcNow);
+                    }
+
+                    job.UpdateTime = DateTime.UtcNow.ToLocalTime();
+                    job.UpdatedAt = DateTime.UtcNow;
+                    job.JobVersion++;
+
+                    if (_db != null)
+                    {
+                        await _db.Updateable(job).ExecuteCommandAsync();
+                    }
+
+                    // 内存来源的任务没有独立数据库行，同步更新进程内缓存，避免列表与调度不一致。
+                    if (EngineContext.JobData.TryGetValue(request.JobId.ToString(), out var cached) && cached != null)
+                    {
+                        cached.JobName = job.JobName;
+                        cached.JobCron = job.JobCron;
+                        cached.JobStatus = job.JobStatus;
+                        cached.JobRetry = job.JobRetry;
+                        cached.NextTriggerTime = job.NextTriggerTime;
+                        cached.NextReadableTriggerTime = job.NextReadableTriggerTime;
+                    }
+
+                    LoggerManager.LogSystem(LogLevel.Information,
+                        $"[Admin] Job {request.JobId} updated (status={job.JobStatus}, cron='{job.JobCron}').");
+
+                    return new ActionResult { Success = true, Message = $"Job {request.JobId} updated." };
+                }
+                catch (Exception ex)
+                {
+                    LoggerManager.LogSystem(LogLevel.Error, $"[Admin] UpdateJob {request.JobId} failed", ex);
+                    return new ActionResult { Success = false, Message = $"Failed to update job: {ex.Message}" };
+                }
+            }
+        }
+
+        private static bool TryGetString(JsonElement root, string name, out string value)
+        {
+            value = string.Empty;
+            if (!root.TryGetProperty(name, out var property) || property.ValueKind != JsonValueKind.String)
+            {
+                return false;
+            }
+            value = property.GetString() ?? string.Empty;
+            return true;
+        }
+
+        private static bool TryGetInt(JsonElement root, string name, out int value)
+        {
+            value = 0;
+            if (!root.TryGetProperty(name, out var property))
+            {
+                return false;
+            }
+            if (property.ValueKind == JsonValueKind.Number && property.TryGetInt32(out value))
+            {
+                return true;
+            }
+            return false;
+        }
+
+        private static bool TryGetBool(JsonElement root, string name, out bool value)
+        {
+            value = false;
+            if (!root.TryGetProperty(name, out var property))
+            {
+                return false;
+            }
+            if (property.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            {
+                value = property.GetBoolean();
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// 外部语言任务预检：至少有一个候选在线节点具备所需运行时；没有能力信息的旧节点按未知放行。
+        /// </summary>
+        private async Task<string?> ValidateExternalRuntimeAsync(JobType kind, string? allowedNodes)
+        {
+            var runtime = JobRuntimeEligibility.RequiredRuntime(kind);
+            if (_db == null || runtime == null)
+            {
+                return null;
+            }
+
+            try
+            {
+                var offlineSeconds = AbstractEngine.Config.Cluster?.NodeOfflineSeconds ?? 30;
+                var cutoff = DateTime.UtcNow.Subtract(TimeSpan.FromSeconds(Math.Max(1, offlineSeconds)));
+                var nodes = await _db.Queryable<ClusterNodeEntity>()
+                    .Where(x => x.Status != (int)NodeStatus.Offline && x.LastHeartbeat > cutoff)
+                    .ToListAsync();
+
+                if (nodes.Count == 0)
+                {
+                    return null;
+                }
+
+                var candidates = nodes
+                    .Where(n => JobNodeEligibility.IsEligible(allowedNodes, n.NodeId))
+                    .ToList();
+
+                if (candidates.Count > 0 && candidates.Any(n => JobRuntimeEligibility.IsEligible(kind, n.Metrics)))
+                {
+                    return null;
+                }
+
+                return $"No online node has the {runtime} runtime for {kind}. " +
+                       $"Allowed nodes: {(string.IsNullOrWhiteSpace(allowedNodes) ? "(all)" : allowedNodes)}. " +
+                       "Install the runtime or restrict --nodes to a capable node.";
+            }
+            catch (Exception ex)
+            {
+                LoggerManager.LogSystem(LogLevel.Warning,
+                    $"[Admin] AddJob runtime preflight failed: {ex.Message}");
+                return null;
+            }
         }
 
         /// <summary>

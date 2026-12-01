@@ -4,6 +4,9 @@ import Spinner from 'ink-spinner';
 import { CommandOutput } from './CommandOutput';
 import { EngineService } from '../services/engineService';
 import { AdminGrpcClient } from '../services/grpcClient';
+import * as CommandExecutor from '../services/CommandExecutor';
+import { formatRuntimeStatus, RuntimeCapabilityView } from '../services/nodeDisplay';
+import { exitWithCommandStatus } from '../services/exitCode';
 
 interface NodeStatus {
   nodeId: string;
@@ -14,15 +17,29 @@ interface NodeStatus {
   runningJobs: number;
   executedJobs: number;
   totalJobs: number;
+  runtimes: any[];
   error?: string;
 }
 
-export const StatusPanel: React.FC = () => {
+interface StatusPanelProps {
+  json?: boolean;
+}
+
+export const StatusPanel: React.FC<StatusPanelProps> = ({ json = false }) => {
   const { exit } = useApp();
   const [nodes, setNodes] = useState<NodeStatus[]>([]);
+  const [jsonOutput, setJsonOutput] = useState('');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (json) {
+      CommandExecutor.getStatus(true).then((result) => {
+        setJsonOutput(result.output);
+        setLoading(false);
+      });
+      return;
+    }
+
     async function fetch() {
       const discovered = EngineService.getDiscoveredNodes();
       if (discovered.length === 0) {
@@ -46,6 +63,7 @@ export const StatusPanel: React.FC = () => {
               runningJobs: status.running_jobs || 0,
               executedJobs: status.executed_jobs || status.running_jobs || 0,
               totalJobs: status.total_jobs || 0,
+              runtimes: status.runtimes || [],
             };
           } catch (err: any) {
             return {
@@ -57,6 +75,7 @@ export const StatusPanel: React.FC = () => {
               runningJobs: 0,
               executedJobs: 0,
               totalJobs: 0,
+              runtimes: [],
               error: err.message,
             };
           }
@@ -72,7 +91,7 @@ export const StatusPanel: React.FC = () => {
 
   useEffect(() => {
     if (!loading) {
-      setTimeout(() => exit(), 500);
+      setTimeout(() => exitWithCommandStatus(exit, 'success'), 500);
     }
   }, [loading, exit]);
 
@@ -85,6 +104,10 @@ export const StatusPanel: React.FC = () => {
         </Box>
       </CommandOutput>
     );
+  }
+
+  if (json) {
+    return <Text>{jsonOutput || 'Querying nodes...'}</Text>;
   }
 
   if (nodes.length === 0) {
@@ -102,39 +125,27 @@ export const StatusPanel: React.FC = () => {
     return `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m`;
   };
 
+  const header = 'Node         Role     State      Uptime Active Ran  PID';
   return (
     <CommandOutput title="Cluster Status" status="success">
       <Box flexDirection="column">
-        <Box flexDirection="row" marginBottom={1}>
-          <Box width={16}><Text bold>Node</Text></Box>
-          <Box width={10}><Text bold>Role</Text></Box>
-          <Box width={10}><Text bold>State</Text></Box>
-          <Box width={12}><Text bold>Uptime</Text></Box>
-          <Box width={14}><Text bold>Jobs ran/all</Text></Box>
-          <Box width={10}><Text bold>PID</Text></Box>
-        </Box>
+        <Text bold>{header}</Text>
+        <Text>{'─'.repeat(57)}</Text>
         {nodes.map((n, i) => (
-          <Box key={i} flexDirection="row">
-            <Box width={16}>
-              <Text color={n.error ? 'red' : 'white'}>{n.nodeId}</Text>
-            </Box>
-            <Box width={10}><Text>{n.role}</Text></Box>
-            <Box width={10}>
-              <Text color={n.state === 'Running' ? 'green' : 'red'}>
-                {n.state === 'Running' ? '●' : '○'} {n.state}
-              </Text>
-            </Box>
-            <Box width={12}><Text>{formatUptime(n.uptime)}</Text></Box>
-            <Box width={14}>
-              <Text>{n.executedJobs}/{n.totalJobs}</Text>
-            </Box>
-            <Box width={10}><Text dimColor>{n.pid}</Text></Box>
-            {n.error && (
-              <Text color="red">  {n.error}</Text>
-            )}
-          </Box>
+          <Text key={i}>
+            <Text color={n.error ? 'red' : undefined}>{n.nodeId.padEnd(13)}</Text>
+            <Text>{n.role.padEnd(9)}</Text>
+            <Text color={n.state === 'Running' ? 'green' : 'red'}>
+              {`${n.state === 'Running' ? '●' : '○'} ${n.state}`.padEnd(11)}
+            </Text>
+            <Text>{formatUptime(n.uptime).padEnd(7)}</Text>
+            <Text>{String(n.totalJobs).padEnd(7)}</Text>
+            <Text>{String(n.executedJobs).padEnd(5)}</Text>
+            <Text dimColor>{String(n.pid).padEnd(6)}</Text>
+            {n.error && <Text color="red">  [{n.error}]</Text>}
+          </Text>
         ))}
       </Box>
     </CommandOutput>
   );
-};
+}

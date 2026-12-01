@@ -17,7 +17,8 @@ export function followLogsPlain(
   nodeId: string | undefined,
   timeoutSeconds: number,
   logType: LogTypeFilter = 'All',
-  allNodes: boolean = false
+  allNodes: boolean = false,
+  jobId?: string
 ): Promise<number> {
   return new Promise((resolve) => {
     let settled = false;
@@ -49,8 +50,8 @@ export function followLogsPlain(
     };
 
     handle = allNodes
-      ? subscribeAllLogs(subscription, logType)
-      : subscribeLogs(nodeId, subscription, logType);
+      ? subscribeAllLogs(subscription, logType, jobId)
+      : subscribeLogs(nodeId, subscription, logType, jobId);
 
     timer = timeoutSeconds > 0
       ? setTimeout(() => {

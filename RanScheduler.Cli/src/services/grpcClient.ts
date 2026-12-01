@@ -63,6 +63,8 @@ export interface AddJobOptions {
   description?: string;
   assemblyName?: string;
   handlerName?: string;
+  artifactPath?: string;
+  runtimeArgs?: string;
   httpUrl?: string;
   httpMethod?: string;
   httpHeaders?: string;
@@ -72,6 +74,9 @@ export interface AddJobOptions {
   httpAuthSecret?: string;
   allowedNodes?: string;
   maxRetry?: number;
+  timeoutSeconds?: number;
+  concurrencyPolicy?: number;
+  runType?: number;
 }
 
 /**
@@ -106,6 +111,10 @@ export class AdminGrpcClient {
     return this.call('getNodeDetails', { node_id: nodeId });
   }
 
+  getStorageInfo(): Promise<any> {
+    return this.call('getStorageInfo', {});
+  }
+
   getJobs(): Promise<any> {
     return this.call('getJobs', {});
   }
@@ -130,6 +139,8 @@ export class AdminGrpcClient {
       description: options.description || '',
       assembly_name: options.assemblyName || '',
       handler_name: options.handlerName || '',
+      artifact_path: options.artifactPath || '',
+      runtime_args: options.runtimeArgs || '',
       http_url: options.httpUrl || '',
       http_method: options.httpMethod || '',
       http_headers: options.httpHeaders || '',
@@ -140,7 +151,16 @@ export class AdminGrpcClient {
       is_active: true,
       allowed_nodes: options.allowedNodes || '',
       max_retry: options.maxRetry || 0,
-      run_type: 1,
+      timeout_seconds: options.timeoutSeconds || 0,
+      concurrency_policy: options.concurrencyPolicy || 0,
+      run_type: options.runType === 0 ? 0 : 1,
+    });
+  }
+
+  updateJob(jobId: number | string, patch: Record<string, unknown>): Promise<any> {
+    return this.call('updateJob', {
+      job_id: toLong(jobId),
+      patch_json: JSON.stringify(patch),
     });
   }
 
@@ -158,8 +178,14 @@ export class AdminGrpcClient {
    * @param tailLines 首次拉取的行数
    * @returns gRPC 流；调用方用 on('data'|'error'|'end') 消费，用 cancel() 结束
    */
-  streamLogs(tailLines: number = 50, nodeId: string = '', logType: string = 'All'): any {
-    return this.client.streamLogs({ node_id: nodeId, log_level: 'All', tail_lines: tailLines, log_type: logType });
+  streamLogs(tailLines: number = 50, nodeId: string = '', logType: string = 'All', jobId?: string | number): any {
+    return this.client.streamLogs({
+      node_id: nodeId,
+      log_level: 'All',
+      tail_lines: tailLines,
+      log_type: logType,
+      job_id: jobId ? toLong(jobId) : '0',
+    });
   }
 
   /**
