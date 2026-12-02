@@ -2,6 +2,7 @@
 - 入门
   - [快速开始](docs/getting-started.md)
   - [核心概念](docs/concepts.md)
+  - [架构与执行流程](docs/architecture.md)
 - 使用
   - [CLI 命令](docs/cli.md)
   - [任务类型](docs/jobs.md)
