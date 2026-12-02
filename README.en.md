@@ -4,8 +4,6 @@
 
 [简体中文](README.md) | [English](README.en.md)
 
-**No YAML rabbit hole. No cluster required to try it.** Start with an in-memory job, then upgrade to a database or a distributed cluster when you actually need it.
-
 RanScheduler is a .NET Cron job scheduler with a built-in CLI (`rs`): start an engine, add jobs, inspect status, stream logs and open a terminal dashboard — all from one command.
 
 - Three modes: in-memory / single-node database / multi-node cluster
@@ -55,6 +53,8 @@ rs task add --name hello --cron "0/10 * * * * ?"
 rs status
 rs monitor
 ```
+
+> When running from source, `rs start` opens the setup wizard. The single-file build starts in memory mode by default; use `rs start --wizard` to open the wizard explicitly.
 
 In-memory jobs and logs live only in the current engine process, so **jobs disappear after a restart**. This mode is for trying the scheduler and CI, not for production.
 
