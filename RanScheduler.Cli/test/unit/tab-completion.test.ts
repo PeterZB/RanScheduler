@@ -56,11 +56,11 @@ describe('getCompletions', () => {
 
   it('offers every start flag after a trailing space', () => {
     // 输入 "start " 之后按 Tab 应该补旗标，而不是继续补命令。
-    assert.deepEqual(values('start '), ['--config', '-c']);
+    assert.deepEqual(values('start '), ['--config', '-c', '--wizard']);
   });
 
   it('filters start flags by prefix', () => {
-    assert.deepEqual(values('start --'), ['--config']);
+    assert.deepEqual(values('start --'), ['--config', '--wizard']);
   });
 
   it('offers stop flags', () => {

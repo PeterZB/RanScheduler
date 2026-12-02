@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { homedir } from 'os';
 import * as yaml from 'js-yaml';
 import { fileURLToPath } from 'url';
 import { AppConfig } from '../types/config';
@@ -34,7 +35,24 @@ function resolveRepoRoot(): string {
   return process.cwd();
 }
 
-const CONFIG_DIR = path.resolve(resolveRepoRoot(), 'config');
+const CONFIG_DIR = resolveWizardConfigDir();
+
+/**
+ * 向导写出的配置必须落在引擎实际读取的目录：
+ * - 有 RANSCHEDULER_DATA_DIR：<data>/config（单文件解压版由 rs.cmd 设置）
+ * - 打包版未设置：%USERPROFILE%\.ranscheduler\config
+ * - 源码运行：仓库/config
+ */
+function resolveWizardConfigDir(): string {
+  // 单文件版没有仓库，必须和 EngineService 使用同一个数据根。
+  if ((process as any).pkg) {
+    const explicit = process.env.RANSCHEDULER_DATA_DIR?.trim();
+    return path.join(explicit || path.join(homedir(), '.ranscheduler'), 'config');
+  }
+
+  // 源码运行：EngineService 优先仓库根，向导也写仓库 config/。
+  return path.resolve(resolveRepoRoot(), 'config');
+}
 
 export class ConfigService {
   static ensureConfigDir(): void {

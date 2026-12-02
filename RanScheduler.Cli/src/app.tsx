@@ -61,6 +61,16 @@ export const App: React.FC<AppProps> = ({ command, args }) => {
     // --config/-c 与位置参数都认（rs start config/single.yaml 是最常见的写法）。
     // 以前只认 --config，位置参数被静默丢掉：打包版于是回落到默认 memory.yaml，
     // 用户以为启动的是 single.yaml，实际跑的是内存模式。
+    const { flags } = parseArgv(args);
+    if (flags.wizard === true) {
+      return (
+        <Wizard
+          onExit={() => process.exit(0)}
+          onComplete={() => process.exit(0)}
+        />
+      );
+    }
+
     const configFile = resolveConfigFile(args);
     if (configFile) {
       return <StartPanel configFile={configFile} />;
@@ -69,7 +79,12 @@ export const App: React.FC<AppProps> = ({ command, args }) => {
       // 打包版没有仓库/向导落盘位置：直接默认内存模式，双击后 rs start 即可
       return <StartPanel configFile="memory.yaml" />;
     }
-    return <Wizard />;
+    return (
+      <Wizard
+        onExit={() => process.exit(0)}
+        onComplete={() => process.exit(0)}
+      />
+    );
   }
 
   if (command === 'stop') {
@@ -137,7 +152,8 @@ const HelpText: React.FC = () => {
       <Box marginTop={1} flexDirection="column">
         <Text bold>Commands:</Text>
         <Box marginLeft={2} flexDirection="column">
-          <Text>  rs start                  Interactive setup wizard</Text>
+          <Text>  rs start                  Start engine (wizard in source mode; memory when packaged)</Text>
+          <Text>  rs start --wizard         Interactive setup wizard</Text>
           <Text>  rs start --config FILE    Start engine with config</Text>
           <Text>  rs monitor                Open real-time dashboard</Text>
           <Text>  rs stop --all             Stop all nodes</Text>

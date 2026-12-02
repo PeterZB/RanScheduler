@@ -5,7 +5,7 @@ export interface CompletionSuggestion {
 }
 
 const COMMANDS: CompletionSuggestion[] = [
-  { label: 'start', value: 'start', description: 'Start engine (FILE, or --config FILE)' },
+  { label: 'start', value: 'start', description: 'Start engine (FILE, --config, --wizard)' },
   { label: 'stop', value: 'stop', description: 'Stop nodes (--all, --force)' },
   { label: 'restart', value: 'restart', description: 'Restart node (--config)' },
   { label: 'status', value: 'status', description: 'Show cluster status' },
@@ -21,6 +21,7 @@ const FLAGS: Record<string, CompletionSuggestion[]> = {
   start: [
     { label: '--config', value: '--config', description: 'Config file path' },
     { label: '-c', value: '-c', description: 'Config file path' },
+    { label: '--wizard', value: '--wizard', description: 'Interactive setup wizard' },
   ],
   stop: [
     { label: '--all', value: '--all', description: 'Stop all nodes' },
