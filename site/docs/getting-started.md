@@ -1,0 +1,112 @@
+# 快速开始
+
+这一页只做一件事：让引擎在几分钟内跑起来，并看到一条任务执行。
+
+## 选一条安装路线
+
+| 你的情况 | 建议 |
+|---|---|
+| 只想试用，机器上没有 .NET / Node | 下载 GitHub Release 里的 Windows 压缩包 |
+| 要改代码或调试 CLI | 从源码构建 |
+| 要长期运行并保留任务 | 先跑通本文，再按 [配置](configuration.md) 建 MySQL 单机环境 |
+
+## 方式一：使用 Release 压缩包
+
+从 [Releases](https://github.com/PeterZB/RanScheduler/releases) 下载 `RanScheduler-0.2.0-win-x64.zip`，解压到任意目录。
+
+目录里会看到：
+
+```text
+rs.exe
+rs.cmd
+start.cmd
+status.cmd
+stop.cmd
+config\memory.yaml
+README.txt
+```
+
+双击 `start.cmd`。它做两件事：
+
+1. 把数据目录设为解压目录下的 `data\`；
+2. 用内存模式启动引擎。
+
+然后在同一个目录打开 PowerShell：
+
+```powershell
+.\rs.cmd status
+```
+
+看到类似下面的输出就说明引擎在运行：
+
+```text
+Node       Role    State      Uptime Active Ran  PID
+memory     Single  ● Running  12s    0      0    19436
+```
+
+### 添加第一条任务
+
+```powershell
+.\rs.cmd task add --name hello --cron "0/10 * * * * ?"
+```
+
+这条命令创建一个内存任务，每 10 秒触发一次。等十秒左右，查看状态：
+
+```powershell
+.\rs.cmd status
+.\rs.cmd logs --plain --seconds 5
+```
+
+日志里应该能看到任务开始和完成。最后停止：
+
+```powershell
+.\stop.cmd
+```
+
+> 内存模式不写数据库，任务只存在于当前进程。重启引擎后任务会消失。这不是故障，是这种模式的预期行为。
+
+### 想用配置向导
+
+Release 包默认直接以内存模式启动。需要选择单机、内存或分布式，并填写数据库连接时：
+
+```powershell
+.\rs.cmd start --wizard
+```
+
+向导会把配置写到 `data\config\`，启动的引擎也会从同一个目录读取。
+
+## 方式二：从源码构建
+
+需要 .NET SDK 8/9/10 和 Node.js 18 以上。
+
+```powershell
+cd RanScheduler.Cli
+npm ci
+npm run bundle
+.\bin\rs.exe start
+```
+
+`bundle` 会生成一个内嵌引擎的 `bin\rs.exe`，目标机器不需要再装 .NET。也可以只构建 CLI：
+
+```powershell
+npm run build
+npm link        # 之后可以直接使用 rs 命令
+```
+
+源码模式下，不带参数的 `rs start` 会进入交互式向导；打包版默认直接内存启动，需要向导时显式加 `--wizard`。
+
+## 接下来做什么
+
+- 想了解“节点、任务、firing”这些词的含义：看 [核心概念](concepts.md)；
+- 想看全部命令和参数：看 [CLI 命令](cli.md)；
+- 想让任务在重启后保留：按 [配置](configuration.md) 启动 MySQL 单机模式；
+- 想接 HTTP、DLL、Python、Go 或 Java：看 [任务类型](jobs.md)；
+- 想跑多节点：看 [分布式集群](cluster.md)。
+
+## 启动失败时先看这三处
+
+1. `rs.cmd status` 是否显示节点；
+2. 解压目录下 `data\logs\` 里的日志；
+3. 端口 5001 和 6001 是否被其他程序占用。
+
+更多错误对照见 [FAQ](faq.md)。
