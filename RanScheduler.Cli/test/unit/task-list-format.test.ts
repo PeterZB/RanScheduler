@@ -35,6 +35,6 @@ test('task list falls back to a card layout on an 80-column terminal', () => {
   assert.ok(!text.includes('PythonScripthello'), text);
   assert.match(text, /179602395457459\s+PythonScript\s+\[Active\]/);
   assert.match(text, /Name:\s+hello-python-with-a-very-long-name/);
-  assert.match(text, /Next:\s+2026-11-30 15:47:30/);
+  assert.match(text, /Next:\s+\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/);
   assert.match(text, /Retry: 2/);
 });

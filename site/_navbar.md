@@ -1,0 +1,4 @@
+- [快速开始](docs/getting-started.md)
+- [GitHub](https://github.com/PeterZB/RanScheduler)
+- [Releases](https://github.com/PeterZB/RanScheduler/releases)
+- [English README](https://github.com/PeterZB/RanScheduler/blob/main/README.en.md)
