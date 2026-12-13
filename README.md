@@ -77,7 +77,7 @@ rs monitor
 | 看日志 | `rs logs --plain --seconds 5` |
 | 停止引擎 | `rs stop` |
 
-更多参数见 [CLI 使用文档](docs/cli-usage.md)。
+更多参数见 [CLI 使用文档](https://peterzb.github.io/RanScheduler/#/cli)。
 
 ---
 
@@ -109,7 +109,7 @@ rs task add --name java-job --cron "0/30 * * * * ?" `
   --type java --jar "D:\jobs\sample-job.jar"
 ```
 
-Python / Go / Java 的完整协议、SDK 和样例见 [外部语言任务](docs/cli-usage.md) 与仓库中的 `tools/external-jobs/`。
+Python / Go / Java 的完整协议、SDK 和样例见 [外部语言任务](https://peterzb.github.io/RanScheduler/#/jobs) 与仓库中的 `tools/external-jobs/`。
 
 ---
 
@@ -123,9 +123,9 @@ Python / Go / Java 的完整协议、SDK 和样例见 [外部语言任务](docs/
 
 单机和集群配置见：
 
-- [从零启动](docs/startup.md)
-- [配置说明](docs/deployment/configuration-guide.md)
-- [本机 3 节点集群](docs/CLUSTER_TESTING.md)
+- [从零启动](https://peterzb.github.io/RanScheduler/#/getting-started)
+- [配置说明](https://peterzb.github.io/RanScheduler/#/configuration)
+- [本机 3 节点集群](https://peterzb.github.io/RanScheduler/#/cluster)
 - [Docker 一键启动](deploy/README.md)
 
 ---
@@ -169,12 +169,17 @@ npm run bundle     # 生成内嵌引擎的单文件版（推荐分发）
 
 ## 文档
 
-- [文档索引](docs/README.md)
-- [CLI 使用](docs/cli-usage.md)
-- [从零启动](docs/startup.md)
-- [配置与部署](docs/deployment/configuration-guide.md)
-- [运维手册](docs/operations/runbook.md)
-- [架构说明](docs/architecture/)
+- [文档索引](https://peterzb.github.io/RanScheduler/)
+- [CLI 使用](https://peterzb.github.io/RanScheduler/#/cli)
+- [从零启动](https://peterzb.github.io/RanScheduler/#/getting-started)
+- [配置与部署](https://peterzb.github.io/RanScheduler/#/configuration)
+- [运维手册](https://peterzb.github.io/RanScheduler/#/operations)
+- [架构说明](https://peterzb.github.io/RanScheduler/#/architecture)
+- [任务类型](https://peterzb.github.io/RanScheduler/#/jobs)
+- [分布式集群](https://peterzb.github.io/RanScheduler/#/cluster)
+- [Admin API](https://peterzb.github.io/RanScheduler/#/admin-api)
+- [部署](https://peterzb.github.io/RanScheduler/#/deployment)
+- [FAQ](https://peterzb.github.io/RanScheduler/#/faq)
 
 ---
 
