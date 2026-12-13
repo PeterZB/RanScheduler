@@ -76,7 +76,7 @@ In-memory jobs and logs live only in the current engine process, so **jobs disap
 | Stream logs | `rs logs --plain --seconds 5` |
 | Stop the engine | `rs stop` |
 
-See [CLI usage](docs/cli-usage.md) for all options.
+See [CLI usage](https://peterzb.github.io/RanScheduler/#/cli) for all options.
 
 ---
 
@@ -108,7 +108,7 @@ rs task add --name java-job --cron "0/30 * * * * ?" `
   --type java --jar "D:\jobs\sample-job.jar"
 ```
 
-The Python / Go / Java protocol, SDK and samples are available under `tools/external-jobs/` and in the [CLI docs](docs/cli-usage.md).
+The Python / Go / Java protocol, SDK and samples are available under `tools/external-jobs/` and in the [CLI docs](https://peterzb.github.io/RanScheduler/#/jobs).
 
 ---
 
@@ -122,9 +122,9 @@ The Python / Go / Java protocol, SDK and samples are available under `tools/exte
 
 Configuration guides:
 
-- [Getting started from scratch](docs/startup.md)
-- [Configuration reference](docs/deployment/configuration-guide.md)
-- [Three-node local cluster](docs/CLUSTER_TESTING.md)
+- [Getting started from scratch](https://peterzb.github.io/RanScheduler/#/getting-started)
+- [Configuration reference](https://peterzb.github.io/RanScheduler/#/configuration)
+- [Three-node local cluster](https://peterzb.github.io/RanScheduler/#/cluster)
 - [Docker quick start](deploy/README.md)
 
 ---
@@ -168,12 +168,17 @@ npm run bundle     # self-contained single-file build (recommended for distribut
 
 ## Documentation
 
-- [Documentation index](docs/README.md)
-- [CLI usage](docs/cli-usage.md)
-- [Getting started from scratch](docs/startup.md)
-- [Configuration and deployment](docs/deployment/configuration-guide.md)
-- [Operations runbook](docs/operations/runbook.md)
-- [Architecture](docs/architecture/)
+- [Documentation index](https://peterzb.github.io/RanScheduler/)
+- [CLI usage](https://peterzb.github.io/RanScheduler/#/cli)
+- [Getting started from scratch](https://peterzb.github.io/RanScheduler/#/getting-started)
+- [Configuration and deployment](https://peterzb.github.io/RanScheduler/#/configuration)
+- [Operations runbook](https://peterzb.github.io/RanScheduler/#/operations)
+- [Architecture](https://peterzb.github.io/RanScheduler/#/architecture)
+- [Job types](https://peterzb.github.io/RanScheduler/#/jobs)
+- [Distributed cluster](https://peterzb.github.io/RanScheduler/#/cluster)
+- [Admin API](https://peterzb.github.io/RanScheduler/#/admin-api)
+- [Deployment](https://peterzb.github.io/RanScheduler/#/deployment)
+- [FAQ](https://peterzb.github.io/RanScheduler/#/faq)
 
 ---
 
