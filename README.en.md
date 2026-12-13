@@ -185,4 +185,4 @@ This project is licensed under **LGPL-3.0-or-later only**.
 - GPLv3 base text referenced by LGPLv3: [licenses/GPL-3.0.txt](licenses/GPL-3.0.txt) (**not a second, alternative license**)
 - Third-party code and dependencies: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
 
-See [docs/licensing.md](docs/licensing.md) for licensing boundaries and the enterprise edition.
+See [docs/licensing.md](docs/licensing.md) for licensing boundaries.
