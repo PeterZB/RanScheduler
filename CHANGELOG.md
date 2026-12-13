@@ -14,6 +14,13 @@
 - 项目、引擎和 CLI 版本号更新为 `0.2.1`。
 - Windows 单文件发布包更新到 `RanScheduler-0.2.1-win-x64.zip`。
 
+### 修复
+
+- `rs.exe` 启动时自动加载同目录的 `rs.env`，不再需要 `rs.cmd` / `start.cmd` / `status.cmd` / `stop.cmd` 四个包装脚本。
+- Release 包保留一个 `rs.env` 管理数据目录和临时目录，移除重复的环境设置脚本。
+- 单机配置 `single.example.yaml` 改名为 `single.yaml`；新增三节点集群默认配置 `config/cluster.yaml`。
+- Release 包不再附带 `THIRD-PARTY-NOTICES.md`。
+
 ## [0.2.0] - 2026-11-13
 
 ### 变更

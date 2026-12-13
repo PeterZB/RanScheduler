@@ -126,6 +126,6 @@ rs
 
 - 源码运行：仓库根目录下的 `config/`、`logs/`；
 - 单文件运行：默认 `%USERPROFILE%\.ranscheduler`，可用 `RANSCHEDULER_DATA_DIR` 覆盖；
-- Release 包的 `rs.cmd` 会把数据目录设为解压目录下的 `data\`。
+- Release 包：`rs.exe` 自动读取同目录的 `rs.env`，默认把数据目录设为解压目录下的 `data\`。
 
 `rs start --config` 支持绝对路径、`config/xxx.yaml` 和裸文件名。传给引擎前 CLI 会解析成绝对路径，并记录到 `logs/<nodeId>.config`，供 `restart` 复用。

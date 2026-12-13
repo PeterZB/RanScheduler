@@ -6,9 +6,9 @@ CLI 通过数据目录里的 pid 文件发现节点。先确认：
 
 1. 引擎是否真的启动；
 2. `rs` 和引擎是否使用同一个 `RANSCHEDULER_DATA_DIR`；
-3. 是否从不同目录运行了 `rs.exe` 和 `rs.cmd`。
+3. 是否从不同目录运行了 `rs.exe`，以及 `rs.env` 是否和它放在一起。
 
-Release 包推荐始终用 `rs.cmd` / `status.cmd`，它们会固定数据目录。
+Release 包推荐始终直接运行 `rs.exe`；它会自动读取同目录的 `rs.env` 来固定数据目录。
 
 ## 为什么 `status` 显示 `Active 2, Ran 3`，我只建了两个任务？
 
