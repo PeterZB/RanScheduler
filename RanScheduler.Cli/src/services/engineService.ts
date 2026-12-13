@@ -4,6 +4,9 @@ import * as path from 'path';
 import { homedir } from 'os';
 import { fileURLToPath } from 'url';
 import { AdminGrpcClient } from './grpcClient';
+import { loadRuntimeEnv } from './runtimeEnv';
+
+loadRuntimeEnv();
 
 function resolveRepoRoot(): string | null {
   // 1. Try import.meta.url (works for both tsx dev and bundled dist)
