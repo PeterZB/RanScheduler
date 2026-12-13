@@ -191,4 +191,4 @@ npm run bundle     # 生成内嵌引擎的单文件版（推荐分发）
 - LGPLv3 所引用的 GPLv3 基础文本：[licenses/GPL-3.0.txt](licenses/GPL-3.0.txt)（**不是第二个可选许可证**）
 - 第三方代码与依赖：[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
 
-更完整的授权边界与企业版说明见 [docs/licensing.md](docs/licensing.md)。
+更完整的授权边界见 [docs/licensing.md](docs/licensing.md)。
