@@ -12,7 +12,7 @@
 
 ## 方式一：使用 Release 压缩包
 
-从 [Releases](https://github.com/PeterZB/RanScheduler/releases) 下载 `RanScheduler-0.2.0-win-x64.zip`，解压到任意目录。
+从 [Releases](https://github.com/PeterZB/RanScheduler/releases) 下载 `RanScheduler-0.2.1-win-x64.zip`，解压到任意目录。
 
 目录里会看到：
 

@@ -2,6 +2,18 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)；仓库尚处 0.x，接口可能调整。
 
+## [0.2.1] - 2026-12-13
+
+### 新增
+
+- 新增 `examples/` 目录，包含 Memory、HTTP、DLL/C#、Python、Go、Java 六种任务的完整示例和运行说明。
+- Release 压缩包现在包含 `examples/`，解压后可以直接查看和运行示例。
+
+### 变更
+
+- 项目、引擎和 CLI 版本号更新为 `0.2.1`。
+- Windows 单文件发布包更新到 `RanScheduler-0.2.1-win-x64.zip`。
+
 ## [0.2.0] - 2026-11-13
 
 ### 变更

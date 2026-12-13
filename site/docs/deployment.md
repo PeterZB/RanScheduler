@@ -13,7 +13,7 @@
 GitHub Release 提供 Windows x64 压缩包。解压后的目录：
 
 ```text
-RanScheduler-0.2.0-win-x64\
+RanScheduler-0.2.1-win-x64\
   rs.exe
   rs.cmd
   start.cmd

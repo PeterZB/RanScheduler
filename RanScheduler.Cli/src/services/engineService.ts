@@ -44,7 +44,7 @@ const REPO = resolveRepoRoot();
 const DATA_ROOT = process.env.RANSCHEDULER_DATA_DIR?.trim()
   || path.join(homedir(), '.ranscheduler');
 
-const ENGINE_CACHE_VERSION = '0.2.0';
+const ENGINE_CACHE_VERSION = '0.2.1';
 
 /**
  * 诊断开关：RANSCHEDULER_TIMING=1 时把启动各阶段耗时打到 stderr。
