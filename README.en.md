@@ -151,7 +151,7 @@ scripts/                       CI, packaging and cluster scripts
 powershell -ExecutionPolicy Bypass -File scripts/ci.ps1
 
 # Build NuGet packages locally
-powershell -ExecutionPolicy Bypass -File scripts/release.ps1 -Version 0.2.0
+powershell -ExecutionPolicy Bypass -File scripts/release.ps1 -Version 0.2.1
 ```
 
 Build the CLI separately:
@@ -168,6 +168,7 @@ npm run bundle     # self-contained single-file build (recommended for distribut
 
 ## Documentation
 
+- [Runnable job examples](examples/README.md)
 - [Documentation index](https://peterzb.github.io/RanScheduler/)
 - [CLI usage](https://peterzb.github.io/RanScheduler/#/cli)
 - [Getting started from scratch](https://peterzb.github.io/RanScheduler/#/getting-started)

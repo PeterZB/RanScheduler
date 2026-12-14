@@ -2,6 +2,25 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)；仓库尚处 0.x，接口可能调整。
 
+## [0.2.1] - 2026-12-13
+
+### 新增
+
+- 新增 `examples/` 目录，包含 Memory、HTTP、DLL/C#、Python、Go、Java 六种任务的完整示例和运行说明。
+- Release 压缩包现在包含 `examples/`，解压后可以直接查看和运行示例。
+
+### 变更
+
+- 项目、引擎和 CLI 版本号更新为 `0.2.1`。
+- Windows 单文件发布包更新到 `RanScheduler-0.2.1-win-x64.zip`。
+
+### 修复
+
+- `rs.exe` 启动时自动加载同目录的 `rs.env`，不再需要 `rs.cmd` / `start.cmd` / `status.cmd` / `stop.cmd` 四个包装脚本。
+- Release 包保留一个 `rs.env` 管理数据目录和临时目录，移除重复的环境设置脚本。
+- 单机配置 `single.example.yaml` 改名为 `single.yaml`；新增三节点集群默认配置 `config/cluster.yaml`。
+- Release 包不再附带 `THIRD-PARTY-NOTICES.md`。
+
 ## [0.2.0] - 2026-11-13
 
 ### 变更

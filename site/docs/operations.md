@@ -154,7 +154,7 @@ rs logs --plain --seconds 10
 
 | 现象 | 先检查 | 处理 |
 |---|---|---|
-| `No nodes running` | 引擎进程、pid 文件、数据目录 | 用 `start.cmd` / `rs start` 启动，确认端口一致 |
+| `No nodes running` | 引擎进程、pid 文件、数据目录 | 用 `rs.exe start` / `rs start` 启动，确认端口一致 |
 | 某个任务不触发 | `Next trigger`、`AllowedNodes`、节点运行时 | 改 Cron 或节点限制；看 `rs task list` |
 | 分配一直 Pending | Worker 是否在线、Leader 是否正常 | 看 `rs status` 和 `cluster_nodes` 心跳 |
 | Java 任务被拒绝 | 节点是否有 Java | 安装 JDK 或把任务限制到有 Java 的节点 |

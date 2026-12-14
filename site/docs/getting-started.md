@@ -12,29 +12,27 @@
 
 ## 方式一：使用 Release 压缩包
 
-从 [Releases](https://github.com/PeterZB/RanScheduler/releases) 下载 `RanScheduler-0.2.0-win-x64.zip`，解压到任意目录。
+从 [Releases](https://github.com/PeterZB/RanScheduler/releases) 下载 `RanScheduler-0.2.1-win-x64.zip`，解压到任意目录。
 
 目录里会看到：
 
 ```text
 rs.exe
-rs.cmd
-start.cmd
-status.cmd
-stop.cmd
+rs.env
 config\memory.yaml
+config\single.yaml
+config\cluster.yaml
+examples\
 README.txt
 ```
 
-双击 `start.cmd`。它做两件事：
+`rs.env` 是唯一的运行环境文件。`rs.exe` 启动时会自动读取它，把数据目录和临时目录指向解压目录下的 `data\`。不需要再运行其他 `.cmd` 启动脚本。
 
-1. 把数据目录设为解压目录下的 `data\`；
-2. 用内存模式启动引擎。
-
-然后在同一个目录打开 PowerShell：
+在解压目录打开 PowerShell：
 
 ```powershell
-.\rs.cmd status
+.\rs.exe start
+.\rs.exe status
 ```
 
 看到类似下面的输出就说明引擎在运行：
@@ -47,20 +45,20 @@ memory     Single  ● Running  12s    0      0    19436
 ### 添加第一条任务
 
 ```powershell
-.\rs.cmd task add --name hello --cron "0/10 * * * * ?"
+.\rs.exe task add --name hello --cron "0/10 * * * * ?"
 ```
 
 这条命令创建一个内存任务，每 10 秒触发一次。等十秒左右，查看状态：
 
 ```powershell
-.\rs.cmd status
-.\rs.cmd logs --plain --seconds 5
+.\rs.exe status
+.\rs.exe logs --plain --seconds 5
 ```
 
 日志里应该能看到任务开始和完成。最后停止：
 
 ```powershell
-.\stop.cmd
+.\rs.exe stop
 ```
 
 > 内存模式不写数据库，任务只存在于当前进程。重启引擎后任务会消失。这不是故障，是这种模式的预期行为。
@@ -70,7 +68,7 @@ memory     Single  ● Running  12s    0      0    19436
 Release 包默认直接以内存模式启动。需要选择单机、内存或分布式，并填写数据库连接时：
 
 ```powershell
-.\rs.cmd start --wizard
+.\rs.exe start --wizard
 ```
 
 向导会把配置写到 `data\config\`，启动的引擎也会从同一个目录读取。
@@ -105,7 +103,7 @@ npm link        # 之后可以直接使用 rs 命令
 
 ## 启动失败时先看这三处
 
-1. `rs.cmd status` 是否显示节点；
+1. `.\rs.exe status` 是否显示节点；
 2. 解压目录下 `data\logs\` 里的日志；
 3. 端口 5001 和 6001 是否被其他程序占用。
 

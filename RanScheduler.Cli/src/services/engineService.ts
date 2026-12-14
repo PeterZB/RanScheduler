@@ -4,6 +4,9 @@ import * as path from 'path';
 import { homedir } from 'os';
 import { fileURLToPath } from 'url';
 import { AdminGrpcClient } from './grpcClient';
+import { loadRuntimeEnv } from './runtimeEnv';
+
+loadRuntimeEnv();
 
 function resolveRepoRoot(): string | null {
   // 1. Try import.meta.url (works for both tsx dev and bundled dist)
@@ -44,7 +47,7 @@ const REPO = resolveRepoRoot();
 const DATA_ROOT = process.env.RANSCHEDULER_DATA_DIR?.trim()
   || path.join(homedir(), '.ranscheduler');
 
-const ENGINE_CACHE_VERSION = '0.2.0';
+const ENGINE_CACHE_VERSION = '0.2.1';
 
 /**
  * 诊断开关：RANSCHEDULER_TIMING=1 时把启动各阶段耗时打到 stderr。

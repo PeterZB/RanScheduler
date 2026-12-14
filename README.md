@@ -152,7 +152,7 @@ scripts/                    CI、打包、集群脚本
 powershell -ExecutionPolicy Bypass -File scripts/ci.ps1
 
 # 打 NuGet 包（本地）
-powershell -ExecutionPolicy Bypass -File scripts/release.ps1 -Version 0.2.0
+powershell -ExecutionPolicy Bypass -File scripts/release.ps1 -Version 0.2.1
 ```
 
 CLI 单独构建：
@@ -169,6 +169,7 @@ npm run bundle     # 生成内嵌引擎的单文件版（推荐分发）
 
 ## 文档
 
+- [可运行任务示例](examples/README.md)
 - [文档索引](https://peterzb.github.io/RanScheduler/)
 - [CLI 使用](https://peterzb.github.io/RanScheduler/#/cli)
 - [从零启动](https://peterzb.github.io/RanScheduler/#/getting-started)

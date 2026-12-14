@@ -13,35 +13,52 @@
 GitHub Release 提供 Windows x64 压缩包。解压后的目录：
 
 ```text
-RanScheduler-0.2.0-win-x64\
+RanScheduler-0.2.1-win-x64\
   rs.exe
-  rs.cmd
-  start.cmd
-  status.cmd
-  stop.cmd
+  rs.env
   README.txt
   config\memory.yaml
-  config\single.example.yaml
+  config\single.yaml
+  config\cluster.yaml
+  examples\
+  licenses\
+  LICENSE
 ```
 
 启动：
 
 ```powershell
-.\start.cmd
-.\rs.cmd status
+.\rs.exe start
+.\rs.exe status
 ```
 
-`start.cmd` 固定使用 `config\memory.yaml`，数据写入解压目录的 `data\`。需要向导：
+`rs.env` 和 `rs.exe` 放在同一目录，`rs.exe` 启动时自动加载。默认内容：
+
+```text
+RANSCHEDULER_DATA_DIR=.\data
+TEMP=.\data\tmp
+TMP=.\data\tmp
+```
+
+相对路径按 `rs.env` 所在目录解析，数据写入解压目录的 `data\`。需要向导：
 
 ```powershell
-.\rs.cmd start --wizard
+.\rs.exe start --wizard
 ```
 
-需要单机数据库时，把 `config\single.example.yaml` 复制成一份真实配置，填好连接串，然后：
+需要单机数据库时，先修改 `config\single.yaml` 里的 `db.conn_str`，然后：
 
 ```powershell
-.\rs.cmd start --config .\config\single.example.yaml
+.\rs.exe start --config .\config\single.yaml
 ```
+
+需要三节点集群时，先修改 `config\cluster.yaml` 的 `db.conn_str`；启动 node-01：
+
+```powershell
+.\rs.exe start --config .\config\cluster.yaml
+```
+
+启动 node-02 / node-03 时，复制 `cluster.yaml`，修改其中的 `node_id` 和 `node_address`，`nodes` 列表保持不变。
 
 注意：单文件包是 Windows x64 的。Linux 需要从源码发布对应平台的自包含引擎。
 
