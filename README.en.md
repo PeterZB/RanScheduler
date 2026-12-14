@@ -176,6 +176,7 @@ npm run bundle     # self-contained single-file build (recommended for distribut
 - [Operations runbook](https://peterzb.github.io/RanScheduler/#/operations)
 - [Architecture](https://peterzb.github.io/RanScheduler/#/architecture)
 - [Job types](https://peterzb.github.io/RanScheduler/#/jobs)
+- [Job examples](https://peterzb.github.io/RanScheduler/#/job-examples)
 - [Distributed cluster](https://peterzb.github.io/RanScheduler/#/cluster)
 - [Admin API](https://peterzb.github.io/RanScheduler/#/admin-api)
 - [Deployment](https://peterzb.github.io/RanScheduler/#/deployment)

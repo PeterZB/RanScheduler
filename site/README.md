@@ -38,7 +38,7 @@ RanScheduler 把“定时触发、执行任务、查看结果”这三件事放�
 ## 文档怎么读
 
 - 第一次接触：先看 [快速开始](docs/getting-started.md) 和 [核心概念](docs/concepts.md)；
-- 日常使用：看 [CLI 命令](docs/cli.md)、[任务类型](docs/jobs.md)；
+- 日常使用：看 [CLI 命令](docs/cli.md)、[任务类型](docs/jobs.md)、[任务范例](docs/job-examples.md)；
 - 部署到服务器：看 [配置](docs/configuration.md)、[部署](docs/deployment.md)、[运维](docs/operations.md)；
 - 多节点：看 [分布式集群](docs/cluster.md)；
 - 做二次开发或排障：看 [Admin API](docs/admin-api.md)、[开发与测试](docs/development.md)、[FAQ](docs/faq.md)。

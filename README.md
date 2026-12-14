@@ -177,6 +177,7 @@ npm run bundle     # 生成内嵌引擎的单文件版（推荐分发）
 - [运维手册](https://peterzb.github.io/RanScheduler/#/operations)
 - [架构说明](https://peterzb.github.io/RanScheduler/#/architecture)
 - [任务类型](https://peterzb.github.io/RanScheduler/#/jobs)
+- [任务范例](https://peterzb.github.io/RanScheduler/#/job-examples)
 - [分布式集群](https://peterzb.github.io/RanScheduler/#/cluster)
 - [Admin API](https://peterzb.github.io/RanScheduler/#/admin-api)
 - [部署](https://peterzb.github.io/RanScheduler/#/deployment)

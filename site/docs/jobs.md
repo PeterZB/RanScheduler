@@ -2,6 +2,8 @@
 
 一条任务由 Cron、任务类型和执行参数组成。所有类型都使用同一套 `rs task add` 入口，区别在 `--type` 和该类型专属参数。
 
+> 每种类型的完整创建、编译、触发和日志查看步骤见 [任务范例](job-examples.md)。
+
 ## Cron 表达式
 
 RanScheduler 使用 6 段 Cron：
