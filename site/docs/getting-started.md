@@ -12,7 +12,7 @@
 
 ## 方式一：使用 Release 压缩包
 
-从 [Releases](https://github.com/PeterZB/RanScheduler/releases) 下载 `RanScheduler-0.2.1-win-x64.zip`，解压到任意目录。
+从 [Releases](https://github.com/PeterZB/RanScheduler/releases) 下载 `RanScheduler-0.2.2-win-x64.zip`，解压到任意目录。
 
 目录里会看到：
 
@@ -72,6 +72,20 @@ Release 包默认直接以内存模式启动。需要选择单机、内存或分
 ```
 
 向导会把配置写到 `data\config\`，启动的引擎也会从同一个目录读取。
+
+### Linux 下使用
+
+Linux 下载 `RanScheduler-0.2.2-linux-x64.tar.gz`，解压后把命令里的 `rs.exe` 换成 `rs`：
+
+```bash
+tar -xzf RanScheduler-0.2.2-linux-x64.tar.gz
+cd RanScheduler-0.2.2-linux-x64
+chmod +x rs
+./rs start
+./rs status
+```
+
+`rs.env` 会自动加载，默认数据目录是包内 `data/`；其余命令与 Windows 相同。
 
 ## 方式二：从源码构建
 

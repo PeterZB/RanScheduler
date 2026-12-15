@@ -10,6 +10,7 @@
 | [`python/`](python/README.md) | Python 进程 | Python 3 |
 | [`go/`](go/README.md) | Go 二进制 | 构建时需要 Go，运行节点不需要 |
 | [`java/`](java/README.md) | Java 进程 | JDK 17+ |
+| [`webapi/`](webapi/README.md) | ASP.NET Core 宿主 | .NET SDK |
 
 ## 通用流程
 

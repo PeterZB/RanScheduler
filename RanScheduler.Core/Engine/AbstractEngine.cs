@@ -67,6 +67,11 @@ namespace RanScheduler.Core.Engine
         /// </summary>
         public bool AutoInitDatabase { get; set; } = true;
 
+        /// <summary>
+        /// 是否启动 Admin gRPC 服务；嵌入 Web 宿主时可以关闭，避免额外监听无认证端口。
+        /// </summary>
+        public bool EnableAdminService { get; set; } = true;
+
         // 队列元素携带本次认领的 occurrence（JobId, FiringTime）：触发实例是台账的唯一键
         private readonly ConcurrentQueue<(long JobId, long FiringTime)> _triggerQueue = new();
         private readonly ConcurrentDictionary<Task, byte> _inFlightTriggers = new ConcurrentDictionary<Task, byte>();

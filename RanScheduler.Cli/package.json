@@ -1,6 +1,6 @@
 {
   "name": "ranscheduler-cli",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "RanScheduler CLI - Interactive terminal UI for managing distributed job scheduler",
   "license": "LGPL-3.0-or-later",
   "type": "module",
@@ -18,7 +18,9 @@
     "test:e2e": "node --import tsx --test \"test/e2e/**/*.test.ts\"",
     "test:real": "powershell -NoProfile -ExecutionPolicy Bypass -File ../scripts/test-cli-engine.ps1",
     "pkg": "pkg dist/cli.js --targets node22-win-x64 --output bin/rs.exe --fallback-to-source",
-    "bundle": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-bundle.ps1"
+    "pkg:linux": "pkg dist/cli.js --targets node22-linux-x64 --output bin/rs --fallback-to-source",
+    "bundle": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-bundle.ps1",
+    "bundle:linux": "bash scripts/build-bundle.sh"
   },
   "dependencies": {
     "@grpc/grpc-js": "^1.12.0",

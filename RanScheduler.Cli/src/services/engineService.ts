@@ -47,7 +47,8 @@ const REPO = resolveRepoRoot();
 const DATA_ROOT = process.env.RANSCHEDULER_DATA_DIR?.trim()
   || path.join(homedir(), '.ranscheduler');
 
-const ENGINE_CACHE_VERSION = '0.2.1';
+const ENGINE_CACHE_VERSION = '0.2.2';
+const ENGINE_EXECUTABLE_NAME = process.platform === 'win32' ? 'RanScheduler.Test.exe' : 'RanScheduler.Test';
 
 /**
  * 诊断开关：RANSCHEDULER_TIMING=1 时把启动各阶段耗时打到 stderr。
@@ -155,16 +156,17 @@ export function resolveConfigPath(configFile: string): string {
  */
 function ensureEngineBinary(): string {
   const cacheDir = path.join(DATA_ROOT, 'engine', ENGINE_CACHE_VERSION);
-  const target = path.join(cacheDir, 'RanScheduler.Test.exe');
+  const target = path.join(cacheDir, ENGINE_EXECUTABLE_NAME);
   if (fs.existsSync(target)) {
+    ensureExecutable(target);
     return target;
   }
 
   const here = path.dirname(fileURLToPath(import.meta.url));
   const candidates = [
-    path.join(here, '..', 'artifacts', 'engine', 'RanScheduler.Test.exe'),
-    path.join(here, 'artifacts', 'engine', 'RanScheduler.Test.exe'),
-    path.join(path.dirname(process.execPath), 'artifacts', 'engine', 'RanScheduler.Test.exe'),
+    path.join(here, '..', 'artifacts', 'engine', ENGINE_EXECUTABLE_NAME),
+    path.join(here, 'artifacts', 'engine', ENGINE_EXECUTABLE_NAME),
+    path.join(path.dirname(process.execPath), 'artifacts', 'engine', ENGINE_EXECUTABLE_NAME),
   ];
 
   fs.mkdirSync(cacheDir, { recursive: true });
@@ -172,15 +174,28 @@ function ensureEngineBinary(): string {
   const source = candidates.find((candidate) => fs.existsSync(candidate));
   if (source) {
     fs.copyFileSync(source, target);
+    ensureExecutable(target);
     return target;
   }
 
   // pkg 不打包二进制资源时，构建脚本会把引擎追加在 rs.exe 末尾：自己从自身文件解出来
   if (extractAppendedEngine(target)) {
+    ensureExecutable(target);
     return target;
   }
 
   throw new Error('Bundled engine not found. Rebuild the CLI with npm run bundle.');
+}
+
+function ensureExecutable(filePath: string): void {
+  if (process.platform === 'win32') {
+    return;
+  }
+  try {
+    fs.chmodSync(filePath, 0o755);
+  } catch {
+    // 文件系统不支持 chmod 时保持原权限
+  }
 }
 
 const ENGINE_FOOTER_MAGIC = 'RSENGINE';
@@ -771,8 +786,12 @@ export class EngineService {
     }
 
     if (pid) {
-      this.killProcessTree(pid);
-      await this.waitForExit(pid, 5000);
+      this.killProcessTree(pid, force);
+      let exited = await this.waitForExit(pid, 5000);
+      if (!exited) {
+        this.killProcessTree(pid, true);
+        await this.waitForExit(pid, 2000);
+      }
     }
 
     try { fs.unlinkSync(pidFile); } catch {}
@@ -783,17 +802,26 @@ export class EngineService {
   /**
    * 结束一个进程及其子进程。
    *
-   * Windows 用 taskkill /T（只 kill 父进程会留下子进程）；其它平台先 SIGTERM 再 SIGKILL，
-   * 子进程由引擎自己的停止路径收尾（dotnet run 会把信号转给子进程）。
+   * Windows 用 taskkill /T（只 kill 父进程会留下子进程）；Linux/macOS 优先给
+   * 进程组发信号（后台启动时 detached 会建立新进程组），失败再退回直接杀 pid。
+   * 先 SIGTERM，超时后由调用方再 SIGKILL。
    */
-  private static killProcessTree(pid: number): void {
+  private static killProcessTree(pid: number, force: boolean = false): void {
     if (process.platform === 'win32') {
       spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' });
       return;
     }
 
+    const signal = force ? 'SIGKILL' : 'SIGTERM';
     try {
-      process.kill(pid, 'SIGTERM');
+      process.kill(-pid, signal);
+      return;
+    } catch {
+      // 进程不是组 leader（例如前台模式）时，退回按 pid 结束。
+    }
+
+    try {
+      process.kill(pid, signal);
     } catch {
       // Already gone
     }
