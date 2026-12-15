@@ -16,6 +16,40 @@ dotnet run --project examples\webapi
 
 默认监听地址以 ASP.NET Core 输出为准，通常是 `http://localhost:5000`（或 `https://localhost:5001`）。Web 宿主默认不启动 Admin gRPC；需要通过 `rs` 远程管理时，在 `AddRanScheduler` 的回调里设置 `options.EnableAdminService = true`。
 
+## 在 Visual Studio 中打开
+
+优先打开示例解决方案，而不是单独打开 `.csproj`：
+
+```text
+examples\webapi\RanScheduler.WebApiExample.sln
+```
+
+这个解决方案已经包含：
+
+```text
+RanScheduler.WebApiExample
+RanScheduler.Core
+RanScheduler.Job
+```
+
+也可以打开仓库根目录的 `RanScheduler.sln`，示例项目也已加入。
+
+如果只打开 `RanScheduler.WebApiExample.csproj`，Visual Studio 可能不会自动把仓库根目录的 `RanScheduler.Core` 纳入还原，出现类似：
+
+```text
+找不到“...\RanScheduler.Core\RanScheduler.Core.csproj”的项目信息
+```
+
+这种 `NU1105`/项目信息缺失错误时：
+
+1. 打开上面的 `.sln`，或把 `RanScheduler.Core`、`RanScheduler.Job` 加入当前解决方案；
+2. 在仓库根目录执行一次命令行还原：
+
+```powershell
+dotnet restore examples\webapi\RanScheduler.WebApiExample.sln
+dotnet build examples\webapi\RanScheduler.WebApiExample.sln
+```
+
 ## 添加任务
 
 ```powershell
