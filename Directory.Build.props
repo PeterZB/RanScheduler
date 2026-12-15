@@ -5,12 +5,13 @@
     各库项目只补自己的 PackageId 与 Description。
   -->
   <PropertyGroup>
-    <Version>0.2.1</Version>
+    <Version>0.2.2</Version>
     <Authors>RanScheduler contributors</Authors>
     <PackageLicenseExpression>LGPL-3.0-or-later</PackageLicenseExpression>
-    <PackageTags>scheduler;job-scheduler;cron;distributed;dotnet</PackageTags>
+    <PackageTags>scheduler;job-scheduler;cron;distributed;dotnet;aspnetcore</PackageTags>
+    <PackageProjectUrl>https://github.com/PeterZB/RanScheduler</PackageProjectUrl>
     <RepositoryType>git</RepositoryType>
-    <RepositoryUrl>https://gitcode.com/xzionx/RanScheduler</RepositoryUrl>
+    <RepositoryUrl>https://github.com/PeterZB/RanScheduler</RepositoryUrl>
   </PropertyGroup>
 
 </Project>

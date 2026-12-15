@@ -22,6 +22,18 @@ scripts/                       CI、发布、集群脚本
 - Node.js 18 以上；
 - MySQL 只在数据库/集群模式下需要。
 
+## .NET 目标框架
+
+| 项目 | 目标框架 |
+|---|---|
+| `RanScheduler.Core` / `RanScheduler.Job` / `RanScheduler.SerilogProvider` | `net8.0` / `net9.0` / `net10.0` |
+| `RanScheduler.Console` / `RanScheduler.Starter` | `net8.0` / `net9.0` / `net10.0` |
+| `RanScheduler.Core.Tests` | `net10.0` |
+| `RanScheduler.TestJobs`、`examples/` | `net8.0` |
+| `RanScheduler.Cli` | Node.js 18+；单文件版内嵌 `net8.0` 自包含引擎 |
+
+CLI 的 `rs` 运行时是 Node.js（打包后是单文件可执行程序），不是 .NET 程序；它通过 Admin gRPC 连接引擎。引擎库本身同时支持 .NET 8/9/10，宿主项目按自己的目标框架选择即可。
+
 常用命令：
 
 ```powershell

@@ -142,14 +142,17 @@ public class ClusterEngine : AbstractEngine
         LoggerManager.LogSystem(LogLevel.Information,"Cluster engine started");
         
         // Start Admin gRPC service for CLI management
-        try
+        if (EnableAdminService)
         {
-            _adminServiceHost = new AdminServiceHost(_clusterConfig.NodeAddress, this, _db, _clusterConfig.NodeId);
-            _adminServiceHost.Start();
-        }
-        catch (Exception ex)
-        {
-            LoggerManager.LogSystem(LogLevel.Error, $"[System] Failed to start Admin service: {ex.Message}");
+            try
+            {
+                _adminServiceHost = new AdminServiceHost(_clusterConfig.NodeAddress, this, _db, _clusterConfig.NodeId);
+                _adminServiceHost.Start();
+            }
+            catch (Exception ex)
+            {
+                LoggerManager.LogSystem(LogLevel.Error, $"[System] Failed to start Admin service: {ex.Message}");
+            }
         }
     }
 

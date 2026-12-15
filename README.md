@@ -14,9 +14,11 @@ RanScheduler 是一个基于 .NET 的 Cron 任务调度引擎，自带命令行 
 
 ## 一分钟上手
 
-### 方式 A：使用单文件 `rs.exe`（推荐）
+### 方式 A：使用单文件包（Windows / Linux）
 
-如果你已经拿到打包好的 `rs.exe`，放到任意目录即可，**目标机不需要 .NET SDK、Node.js 或数据库**：
+如果你已经拿到打包好的单文件包，放到任意目录即可，**目标机不需要 .NET SDK、Node.js 或数据库**。
+
+Windows：
 
 ```powershell
 .\rs.exe start                 # 默认内存模式，直接启动
@@ -24,6 +26,18 @@ RanScheduler 是一个基于 .NET 的 Cron 任务调度引擎，自带命令行 
 .\rs.exe status
 .\rs.exe monitor
 ```
+
+Linux（下载 `RanScheduler-0.2.2-linux-x64.tar.gz`）：
+
+```bash
+tar -xzf RanScheduler-0.2.2-linux-x64.tar.gz
+cd RanScheduler-0.2.2-linux-x64
+chmod +x rs
+./rs start
+./rs status
+```
+
+Linux 包同样通过 `rs.env` 自动设置数据目录和临时目录，命令和 Windows 一致，只是把 `rs.exe` 换成 `rs`。
 
 ### 方式 B：从源码打包单文件
 
@@ -152,7 +166,7 @@ scripts/                    CI、打包、集群脚本
 powershell -ExecutionPolicy Bypass -File scripts/ci.ps1
 
 # 打 NuGet 包（本地）
-powershell -ExecutionPolicy Bypass -File scripts/release.ps1 -Version 0.2.1
+powershell -ExecutionPolicy Bypass -File scripts/release.ps1 -Version 0.2.2
 ```
 
 CLI 单独构建：
@@ -162,7 +176,8 @@ cd RanScheduler.Cli
 npm ci
 npm run build      # 只构建 CLI
 npm run pkg        # 生成 bin/rs.exe（需要本机 .NET）
-npm run bundle     # 生成内嵌引擎的单文件版（推荐分发）
+npm run bundle     # 生成内嵌引擎的单文件版（Windows）
+npm run bundle:linux  # 生成 Linux 单文件版 bin/rs
 ```
 
 ---
@@ -178,6 +193,7 @@ npm run bundle     # 生成内嵌引擎的单文件版（推荐分发）
 - [架构说明](https://peterzb.github.io/RanScheduler/#/architecture)
 - [任务类型](https://peterzb.github.io/RanScheduler/#/jobs)
 - [任务范例](https://peterzb.github.io/RanScheduler/#/job-examples)
+- [Web 宿主集成](https://peterzb.github.io/RanScheduler/#/web-hosting)
 - [分布式集群](https://peterzb.github.io/RanScheduler/#/cluster)
 - [Admin API](https://peterzb.github.io/RanScheduler/#/admin-api)
 - [部署](https://peterzb.github.io/RanScheduler/#/deployment)

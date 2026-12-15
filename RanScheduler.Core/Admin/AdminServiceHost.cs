@@ -64,18 +64,26 @@ namespace RanScheduler.Core.Admin
 
         public async Task StopAsync()
         {
-            if (_server != null)
+            var server = _server;
+            if (server == null)
             {
-                await _server.ShutdownAsync();
-                LoggerManager.LogSystem(LogLevel.Information, "[System] Admin gRPC service stopped");
+                return;
             }
+
+            // 先清空引用：StopAsync 后再 Dispose 不应再次 Shutdown。
+            _server = null;
+            await server.ShutdownAsync();
+            LoggerManager.LogSystem(LogLevel.Information, "[System] Admin gRPC service stopped");
         }
 
         public void Dispose()
         {
             if (!_disposed)
             {
-                StopAsync().GetAwaiter().GetResult();
+                if (_server != null)
+                {
+                    StopAsync().GetAwaiter().GetResult();
+                }
                 _disposed = true;
             }
         }

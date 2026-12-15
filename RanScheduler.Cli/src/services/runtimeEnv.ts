@@ -8,6 +8,7 @@ const PATH_KEYS = new Set([
   'RANSCHEDULER_JAVA',
   'TEMP',
   'TMP',
+  'TMPDIR',
 ]);
 
 let loaded = false;
@@ -104,8 +105,8 @@ export function loadRuntimeEnv(): void {
     process.env[key] = value;
   }
 
-  // TEMP/TMP 指向不存在的目录时，pkg/Node 的临时文件写入会失败。
-  for (const key of ['TEMP', 'TMP']) {
+  // TEMP/TMP/TMPDIR 指向不存在的目录时，临时文件写入会失败。
+  for (const key of ['TEMP', 'TMP', 'TMPDIR']) {
     const value = process.env[key];
     if (!value) {
       continue;

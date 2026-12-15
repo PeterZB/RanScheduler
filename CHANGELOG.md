@@ -2,6 +2,22 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)；仓库尚处 0.x，接口可能调整。
 
+## [0.2.2] - 2026-12-14
+
+### 新增
+
+- Web 宿主集成：`builder.Services.AddRanScheduler()` 注册引擎和 `IRanScheduler`，随 ASP.NET Core 宿主自动启停。
+- 支持通过 `IRanScheduler.AddJobAsync(...)` 用代码创建进程内任务，也支持宿主启动前登记、启动后自动补写。
+- 新增 `examples/webapi/` ASP.NET Core 示例。
+- 新增 `RanSchedulerOptions`，支持模式、数据库、YAML 配置、自动迁移、Admin gRPC 开关等配置。
+- CLI 新增 Linux 单文件构建：`npm run bundle:linux`，发布包为 `RanScheduler-0.2.2-linux-x64.tar.gz`。
+- `rs.env` 支持 Linux 的 `TMPDIR`，自动解压的引擎会补执行权限；Linux 进程停止支持 SIGTERM/SIGKILL。
+- NuGet 包 `RanScheduler.Core` / `RanScheduler.Job` / `RanScheduler.SerilogProvider` 发布 `0.2.2`。
+
+### 修复
+
+- `AdminServiceHost.StopAsync` 后再 `Dispose` 不再重复关闭 gRPC Server。
+
 ## [0.2.1] - 2026-12-13
 
 ### 新增

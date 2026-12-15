@@ -14,9 +14,11 @@ RanScheduler is a .NET Cron job scheduler with a built-in CLI (`rs`): start an e
 
 ## Quick start
 
-### Option A: use the single-file `rs.exe` (recommended)
+### Option A: use the single-file package (Windows / Linux)
 
-If you already have a packaged `rs.exe`, put it anywhere and run it. **The target machine does not need the .NET SDK, Node.js or a database**:
+If you already have a packaged CLI, put it anywhere and run it. **The target machine does not need the .NET SDK, Node.js or a database.**
+
+Windows:
 
 ```powershell
 .\rs.exe start                 # starts in in-memory mode by default
@@ -24,6 +26,18 @@ If you already have a packaged `rs.exe`, put it anywhere and run it. **The targe
 .\rs.exe status
 .\rs.exe monitor
 ```
+
+Linux (download `RanScheduler-0.2.2-linux-x64.tar.gz`):
+
+```bash
+tar -xzf RanScheduler-0.2.2-linux-x64.tar.gz
+cd RanScheduler-0.2.2-linux-x64
+chmod +x rs
+./rs start
+./rs status
+```
+
+The Linux package also loads `rs.env` automatically for the data and temp directories. Commands are the same as on Windows; use `rs` instead of `rs.exe`.
 
 ### Option B: build the single-file executable from source
 
@@ -151,7 +165,7 @@ scripts/                       CI, packaging and cluster scripts
 powershell -ExecutionPolicy Bypass -File scripts/ci.ps1
 
 # Build NuGet packages locally
-powershell -ExecutionPolicy Bypass -File scripts/release.ps1 -Version 0.2.1
+powershell -ExecutionPolicy Bypass -File scripts/release.ps1 -Version 0.2.2
 ```
 
 Build the CLI separately:
@@ -161,7 +175,8 @@ cd RanScheduler.Cli
 npm ci
 npm run build      # CLI only
 npm run pkg        # bin/rs.exe (requires local .NET)
-npm run bundle     # self-contained single-file build (recommended for distribution)
+npm run bundle     # self-contained single-file build for Windows
+npm run bundle:linux  # self-contained single-file build for Linux (bin/rs)
 ```
 
 ---
@@ -177,6 +192,7 @@ npm run bundle     # self-contained single-file build (recommended for distribut
 - [Architecture](https://peterzb.github.io/RanScheduler/#/architecture)
 - [Job types](https://peterzb.github.io/RanScheduler/#/jobs)
 - [Job examples](https://peterzb.github.io/RanScheduler/#/job-examples)
+- [Web hosting](https://peterzb.github.io/RanScheduler/#/web-hosting)
 - [Distributed cluster](https://peterzb.github.io/RanScheduler/#/cluster)
 - [Admin API](https://peterzb.github.io/RanScheduler/#/admin-api)
 - [Deployment](https://peterzb.github.io/RanScheduler/#/deployment)

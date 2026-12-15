@@ -7,6 +7,7 @@
   - [CLI 命令](docs/cli.md)
   - [任务类型](docs/jobs.md)
   - [任务范例](docs/job-examples.md)
+  - [Web 宿主集成](docs/web-hosting.md)
   - [配置](docs/configuration.md)
   - [分布式集群](docs/cluster.md)
 - 接口与运维

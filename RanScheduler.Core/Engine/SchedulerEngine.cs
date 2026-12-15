@@ -96,16 +96,19 @@ namespace RanScheduler.Core.Engine
             StartSingleNodePresence();
 
             // Start Admin gRPC service for CLI management
-            try
+            if (EnableAdminService)
             {
-                var nodeAddress = Config.Cluster?.NodeAddress ?? "localhost:5000";
-                var nodeId = Config.Cluster?.NodeId ?? Config.NodeName;
-                _adminServiceHost = new AdminServiceHost(nodeAddress, this, DbFactory.GetClient(), nodeId);
-                _adminServiceHost.Start();
-            }
-            catch (Exception ex)
-            {
-                LoggerManager.LogSystem(LogLevel.Error, $"[System] Failed to start Admin service: {ex.Message}");
+                try
+                {
+                    var nodeAddress = Config.Cluster?.NodeAddress ?? "localhost:5000";
+                    var nodeId = Config.Cluster?.NodeId ?? Config.NodeName;
+                    _adminServiceHost = new AdminServiceHost(nodeAddress, this, DbFactory.GetClient(), nodeId);
+                    _adminServiceHost.Start();
+                }
+                catch (Exception ex)
+                {
+                    LoggerManager.LogSystem(LogLevel.Error, $"[System] Failed to start Admin service: {ex.Message}");
+                }
             }
         }
 

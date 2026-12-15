@@ -4,8 +4,9 @@
 
 | 方式 | 适用场景 | 依赖 |
 |---|---|---|
-| Release 单文件 zip | Windows 上快速起一个节点 | 无 .NET / Node / 数据库 |
-| 源码构建 | 需要改代码、Linux 部署、CI | .NET SDK + Node |
+| Release 单文件 zip（Windows） | Windows 上快速起一个节点 | 无 .NET / Node / 数据库 |
+| Release 单文件 tar.gz（Linux） | Linux 上快速起一个节点 | 无 .NET / Node / 数据库 |
+| 源码构建 | 需要改代码、定制平台、CI | .NET SDK + Node |
 | Docker Compose | 引擎 + MySQL 一起跑 | Docker |
 
 ## Release 单文件包
@@ -13,7 +14,7 @@
 GitHub Release 提供 Windows x64 压缩包。解压后的目录：
 
 ```text
-RanScheduler-0.2.1-win-x64\
+RanScheduler-0.2.2-win-x64\
   rs.exe
   rs.env
   README.txt
@@ -60,7 +61,28 @@ TMP=.\data\tmp
 
 启动 node-02 / node-03 时，复制 `cluster.yaml`，修改其中的 `node_id` 和 `node_address`，`nodes` 列表保持不变。
 
-注意：单文件包是 Windows x64 的。Linux 需要从源码发布对应平台的自包含引擎。
+## Linux 单文件包
+
+Linux 使用对应的 tar.gz 包，目录结构相同，入口从 `rs.exe` 换成 `rs`：
+
+```bash
+tar -xzf RanScheduler-0.2.2-linux-x64.tar.gz
+cd RanScheduler-0.2.2-linux-x64
+chmod +x rs
+./rs start
+./rs status
+```
+
+`rs.env` 和 `rs` 放在同一目录，启动时自动加载。Linux 的默认内容包含 `TMPDIR`：
+
+```text
+RANSCHEDULER_DATA_DIR=./data
+TEMP=./data/tmp
+TMP=./data/tmp
+TMPDIR=./data/tmp
+```
+
+单机数据库、集群和配置向导的用法与 Windows 相同，把 `.\rs.exe` 换成 `./rs` 即可。Linux 包是 x64 的，需要目标机器是 x86_64 架构。
 
 ## 从源码构建
 
@@ -68,17 +90,20 @@ TMP=.\data\tmp
 cd RanScheduler.Cli
 npm ci
 npm run build
-npm run bundle
+npm run bundle          # Windows: bin\rs.exe
+npm run bundle:linux    # Linux:   bin/rs
 ```
 
 `bundle` 会：
 
 1. `dotnet publish` 生成自包含引擎；
 2. `npm run build` 生成 CLI bundle；
-3. `npm run pkg` 生成 `bin\rs.exe`；
-4. 把引擎作为 footer 追加到 `rs.exe`。
+3. `npm run pkg` / `npm run pkg:linux` 生成对应平台的 CLI；
+4. 把引擎作为 footer 追加到 CLI 文件。
 
 产出约 190 MB。首次启动会把内嵌引擎解压到数据目录，之后按版本缓存复用。
+
+在 Linux 上构建时，`npm run bundle:linux` 需要 `bash`、.NET SDK 和 Node.js；产物是可执行的 `bin/rs`。
 
 只想给本机开发用：
 
