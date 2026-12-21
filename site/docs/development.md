@@ -127,7 +127,16 @@ npm run pkg       # 只含 CLI，需要本机 .NET 才能启动引擎
 npm run bundle    # 内嵌引擎的单文件版
 ```
 
-`bundle` 产物 `bin/rs.exe` 才是 Release 包使用的版本。发布页的压缩包还应带启动脚本、配置和许可证文件。
+`bundle` 产物 `bin/rs.exe` 是 Windows Release 包使用的版本；Linux 使用 `npm run bundle:linux` 生成 `bin/rs`。发布包包含可执行文件、`rs.env`、配置、示例和许可证，不再包含 `.cmd` 启动脚本。
+
+NuGet 包使用 `scripts/publish-nuget.ps1` 打包并推送，顺序是 `RanScheduler.Job` → `RanScheduler.Core` → `RanScheduler.SerilogProvider`：
+
+```powershell
+$env:NUGET_API_KEY = "<nuget-api-key>"
+powershell -ExecutionPolicy Bypass -File scripts/publish-nuget.ps1 -Version 0.2.2
+```
+
+当前 NuGet 版本为 `0.2.2`。
 
 ## 文档和示例
 

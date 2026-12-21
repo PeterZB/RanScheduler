@@ -2,6 +2,14 @@
 
 RanScheduler 的调度引擎核心库：Cron 调度、任务执行、分布式集群、Admin gRPC、SQL 存储，以及 ASP.NET Core 宿主集成。
 
+## 安装
+
+```powershell
+dotnet add package RanScheduler.Core --version 0.2.2
+```
+
+`RanScheduler.Core` 会带上 `RanScheduler.Job` 契约库，不需要单独安装。
+
 ## 在 Web 项目中使用
 
 ```csharp

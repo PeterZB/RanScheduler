@@ -1,6 +1,18 @@
 # Web 宿主集成
 
-RanScheduler 可以直接放进 ASP.NET Core 进程，不需要再单独启动一个引擎进程。集成入口在 `RanScheduler.Core.Hosting`：
+RanScheduler 可以直接放进 ASP.NET Core 进程，不需要再单独启动一个引擎进程。集成入口在 `RanScheduler.Core.Hosting`。
+
+## 安装
+
+```powershell
+dotnet add package RanScheduler.Core --version 0.2.2
+```
+
+`RanScheduler.Core` 会带上 `RanScheduler.Job`，写代码任务时不需要单独安装契约包。
+
+如果你在修改引擎源码，也可以用 `ProjectReference` 引用仓库里的 `RanScheduler.Core/RanScheduler.Core.csproj`。
+
+## 最小示例
 
 ```csharp
 using RanScheduler.Core.Hosting;

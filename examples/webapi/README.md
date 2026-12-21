@@ -73,16 +73,24 @@ Invoke-WebRequest -Method Delete -Uri "http://localhost:5000/jobs/$($job.jobId)"
 
 ## 在自己的项目中接入
 
-项目引用：
+推荐直接用 NuGet：
 
-```xml
-<ProjectReference Include="..\..\RanScheduler.Core\RanScheduler.Core.csproj" />
+```powershell
+dotnet add package RanScheduler.Core --version 0.2.2
 ```
 
-发布成 NuGet 包后也可以改为包引用：
+或者：
 
 ```xml
 <PackageReference Include="RanScheduler.Core" Version="0.2.2" />
+```
+
+`RanScheduler.Core` 会带上 `RanScheduler.Job` 契约库。
+
+如果你在修改本仓库的引擎源码，再改用项目引用：
+
+```xml
+<ProjectReference Include="..\..\RanScheduler.Core\RanScheduler.Core.csproj" />
 ```
 
 注册：

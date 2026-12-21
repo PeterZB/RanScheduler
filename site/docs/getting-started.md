@@ -6,13 +6,33 @@
 
 | 你的情况 | 建议 |
 |---|---|
+| 在 .NET / ASP.NET Core 项目里写代码任务 | 用 NuGet 安装 `RanScheduler.Core` |
 | 只想试用，机器上没有 .NET / Node | 下载 GitHub Release 里的 Windows 压缩包 |
 | 要改代码或调试 CLI | 从源码构建 |
 | 要长期运行并保留任务 | 先跑通本文，再按 [配置](configuration.md) 建 MySQL 单机环境 |
 
+## 在 .NET 项目中使用 NuGet
+
+Web Hosting 和引擎库可以直接从 NuGet 安装：
+
+```powershell
+dotnet add package RanScheduler.Core --version 0.2.2
+```
+
+在 `Program.cs` 里注册：
+
+```csharp
+using RanScheduler.Core.Hosting;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddRanScheduler();
+```
+
+默认是内存模式。完整说明和代码任务示例见 [Web 宿主集成](web-hosting.md)。
+
 ## 方式一：使用 Release 压缩包
 
-从 [Releases](https://github.com/PeterZB/RanScheduler/releases) 下载 `RanScheduler-0.2.2-win-x64.zip`，解压到任意目录。
+从 [Release 0.2.2](https://github.com/PeterZB/RanScheduler/releases/tag/0.2.2) 下载 `RanScheduler-0.2.2-win-x64.zip`，解压到任意目录。
 
 目录里会看到：
 
