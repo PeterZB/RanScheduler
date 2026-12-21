@@ -12,6 +12,32 @@ RanScheduler is a .NET Cron job scheduler with a built-in CLI (`rs`): start an e
 
 ---
 
+## NuGet packages
+
+For .NET / ASP.NET Core projects, including Web Hosting:
+
+```powershell
+dotnet add package RanScheduler.Core --version 0.2.2
+```
+
+| Package | Contents |
+|---|---|
+| `RanScheduler.Core` | Engine, cluster, Admin gRPC, ASP.NET Core Web Hosting; depends on `RanScheduler.Job` |
+| `RanScheduler.Job` | Job contracts: `IJob`, `IJobExecuteContext`, `JobExecuteResult` |
+| `RanScheduler.SerilogProvider` | Serilog logging provider (console / file / MySQL) |
+
+```csharp
+using RanScheduler.Core.Hosting;
+
+builder.Services.AddRanScheduler();
+```
+
+See [Web hosting](https://peterzb.github.io/RanScheduler/#/web-hosting) for details.
+
+Current GitHub Release: [0.2.2](https://github.com/PeterZB/RanScheduler/releases/tag/0.2.2).
+
+---
+
 ## Quick start
 
 ### Option A: use the single-file package (Windows / Linux)
@@ -90,7 +116,7 @@ In-memory jobs and logs live only in the current engine process, so **jobs disap
 | Stream logs | `rs logs --plain --seconds 5` |
 | Stop the engine | `rs stop` |
 
-See [CLI usage](https://peterzb.github.io/RanScheduler/#/cli) for all options.
+See [CLI usage](docs/cli-usage.md) for all options.
 
 ---
 
@@ -122,7 +148,7 @@ rs task add --name java-job --cron "0/30 * * * * ?" `
   --type java --jar "D:\jobs\sample-job.jar"
 ```
 
-The Python / Go / Java protocol, SDK and samples are available under `tools/external-jobs/` and in the [CLI docs](https://peterzb.github.io/RanScheduler/#/jobs).
+The Python / Go / Java protocol, SDK and samples are available under `tools/external-jobs/` and in the [CLI docs](docs/cli-usage.md).
 
 ---
 
@@ -136,9 +162,9 @@ The Python / Go / Java protocol, SDK and samples are available under `tools/exte
 
 Configuration guides:
 
-- [Getting started from scratch](https://peterzb.github.io/RanScheduler/#/getting-started)
-- [Configuration reference](https://peterzb.github.io/RanScheduler/#/configuration)
-- [Three-node local cluster](https://peterzb.github.io/RanScheduler/#/cluster)
+- [Getting started from scratch](docs/startup.md)
+- [Configuration reference](docs/deployment/configuration-guide.md)
+- [Three-node local cluster](docs/CLUSTER_TESTING.md)
 - [Docker quick start](deploy/README.md)
 
 ---
@@ -184,19 +210,12 @@ npm run bundle:linux  # self-contained single-file build for Linux (bin/rs)
 ## Documentation
 
 - [Runnable job examples](examples/README.md)
-- [Documentation index](https://peterzb.github.io/RanScheduler/)
-- [CLI usage](https://peterzb.github.io/RanScheduler/#/cli)
-- [Getting started from scratch](https://peterzb.github.io/RanScheduler/#/getting-started)
-- [Configuration and deployment](https://peterzb.github.io/RanScheduler/#/configuration)
-- [Operations runbook](https://peterzb.github.io/RanScheduler/#/operations)
-- [Architecture](https://peterzb.github.io/RanScheduler/#/architecture)
-- [Job types](https://peterzb.github.io/RanScheduler/#/jobs)
-- [Job examples](https://peterzb.github.io/RanScheduler/#/job-examples)
-- [Web hosting](https://peterzb.github.io/RanScheduler/#/web-hosting)
-- [Distributed cluster](https://peterzb.github.io/RanScheduler/#/cluster)
-- [Admin API](https://peterzb.github.io/RanScheduler/#/admin-api)
-- [Deployment](https://peterzb.github.io/RanScheduler/#/deployment)
-- [FAQ](https://peterzb.github.io/RanScheduler/#/faq)
+- [Documentation index](docs/README.md)
+- [CLI usage](docs/cli-usage.md)
+- [Getting started from scratch](docs/startup.md)
+- [Configuration and deployment](docs/deployment/configuration-guide.md)
+- [Operations runbook](docs/operations/runbook.md)
+- [Architecture](docs/architecture/)
 
 ---
 
@@ -208,4 +227,4 @@ This project is licensed under **LGPL-3.0-or-later only**.
 - GPLv3 base text referenced by LGPLv3: [licenses/GPL-3.0.txt](licenses/GPL-3.0.txt) (**not a second, alternative license**)
 - Third-party code and dependencies: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
 
-See [docs/licensing.md](docs/licensing.md) for licensing boundaries.
+See [docs/licensing.md](docs/licensing.md) for licensing boundaries and the enterprise edition.

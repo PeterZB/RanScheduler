@@ -12,6 +12,32 @@ RanScheduler 是一个基于 .NET 的 Cron 任务调度引擎，自带命令行 
 
 ---
 
+## NuGet 包
+
+在 .NET / ASP.NET Core 项目里使用库和 Web Hosting 集成：
+
+```powershell
+dotnet add package RanScheduler.Core --version 0.2.2
+```
+
+| 包 | 内容 |
+|---|---|
+| `RanScheduler.Core` | 引擎、集群、Admin gRPC、ASP.NET Core Web Hosting；依赖 `RanScheduler.Job` |
+| `RanScheduler.Job` | 任务契约：`IJob`、`IJobExecuteContext`、`JobExecuteResult` |
+| `RanScheduler.SerilogProvider` | Serilog 日志实现（控制台 / 文件 / MySQL） |
+
+```csharp
+using RanScheduler.Core.Hosting;
+
+builder.Services.AddRanScheduler();
+```
+
+完整说明见 [Web 宿主集成](https://peterzb.github.io/RanScheduler/#/web-hosting)。
+
+当前 GitHub Release：[0.2.2](https://github.com/PeterZB/RanScheduler/releases/tag/0.2.2)。
+
+---
+
 ## 一分钟上手
 
 ### 方式 A：使用单文件包（Windows / Linux）
@@ -91,7 +117,7 @@ rs monitor
 | 看日志 | `rs logs --plain --seconds 5` |
 | 停止引擎 | `rs stop` |
 
-更多参数见 [CLI 使用文档](https://peterzb.github.io/RanScheduler/#/cli)。
+更多参数见 [CLI 使用文档](docs/cli-usage.md)。
 
 ---
 
@@ -123,7 +149,7 @@ rs task add --name java-job --cron "0/30 * * * * ?" `
   --type java --jar "D:\jobs\sample-job.jar"
 ```
 
-Python / Go / Java 的完整协议、SDK 和样例见 [外部语言任务](https://peterzb.github.io/RanScheduler/#/jobs) 与仓库中的 `tools/external-jobs/`。
+Python / Go / Java 的完整协议、SDK 和样例见 [外部语言任务](docs/cli-usage.md) 与仓库中的 `tools/external-jobs/`。
 
 ---
 
@@ -137,9 +163,9 @@ Python / Go / Java 的完整协议、SDK 和样例见 [外部语言任务](https
 
 单机和集群配置见：
 
-- [从零启动](https://peterzb.github.io/RanScheduler/#/getting-started)
-- [配置说明](https://peterzb.github.io/RanScheduler/#/configuration)
-- [本机 3 节点集群](https://peterzb.github.io/RanScheduler/#/cluster)
+- [从零启动](docs/startup.md)
+- [配置说明](docs/deployment/configuration-guide.md)
+- [本机 3 节点集群](docs/CLUSTER_TESTING.md)
 - [Docker 一键启动](deploy/README.md)
 
 ---
@@ -185,19 +211,12 @@ npm run bundle:linux  # 生成 Linux 单文件版 bin/rs
 ## 文档
 
 - [可运行任务示例](examples/README.md)
-- [文档索引](https://peterzb.github.io/RanScheduler/)
-- [CLI 使用](https://peterzb.github.io/RanScheduler/#/cli)
-- [从零启动](https://peterzb.github.io/RanScheduler/#/getting-started)
-- [配置与部署](https://peterzb.github.io/RanScheduler/#/configuration)
-- [运维手册](https://peterzb.github.io/RanScheduler/#/operations)
-- [架构说明](https://peterzb.github.io/RanScheduler/#/architecture)
-- [任务类型](https://peterzb.github.io/RanScheduler/#/jobs)
-- [任务范例](https://peterzb.github.io/RanScheduler/#/job-examples)
-- [Web 宿主集成](https://peterzb.github.io/RanScheduler/#/web-hosting)
-- [分布式集群](https://peterzb.github.io/RanScheduler/#/cluster)
-- [Admin API](https://peterzb.github.io/RanScheduler/#/admin-api)
-- [部署](https://peterzb.github.io/RanScheduler/#/deployment)
-- [FAQ](https://peterzb.github.io/RanScheduler/#/faq)
+- [文档索引](docs/README.md)
+- [CLI 使用](docs/cli-usage.md)
+- [从零启动](docs/startup.md)
+- [配置与部署](docs/deployment/configuration-guide.md)
+- [运维手册](docs/operations/runbook.md)
+- [架构说明](docs/architecture/)
 
 ---
 
@@ -209,4 +228,4 @@ npm run bundle:linux  # 生成 Linux 单文件版 bin/rs
 - LGPLv3 所引用的 GPLv3 基础文本：[licenses/GPL-3.0.txt](licenses/GPL-3.0.txt)（**不是第二个可选许可证**）
 - 第三方代码与依赖：[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
 
-更完整的授权边界见 [docs/licensing.md](docs/licensing.md)。
+更完整的授权边界与企业版说明见 [docs/licensing.md](docs/licensing.md)。

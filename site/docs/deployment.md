@@ -11,7 +11,7 @@
 
 ## Release 单文件包
 
-GitHub Release 提供 Windows x64 压缩包。解压后的目录：
+GitHub Release 提供 Windows x64 和 Linux x64 单文件包（当前版本 `0.2.2`）。Windows 解压后的目录：
 
 ```text
 RanScheduler-0.2.2-win-x64\

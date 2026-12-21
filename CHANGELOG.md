@@ -2,17 +2,17 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)；仓库尚处 0.x，接口可能调整。
 
-## [0.2.2] - 2026-12-14
+## [0.2.2] - 2026-12-21
 
 ### 新增
 
 - Web 宿主集成：`builder.Services.AddRanScheduler()` 注册引擎和 `IRanScheduler`，随 ASP.NET Core 宿主自动启停。
 - 支持通过 `IRanScheduler.AddJobAsync(...)` 用代码创建进程内任务，也支持宿主启动前登记、启动后自动补写。
-- 新增 `examples/webapi/` ASP.NET Core 示例。
+- 新增 `examples/webapi/` ASP.NET Core 示例，并提供独立解决方案。
 - 新增 `RanSchedulerOptions`，支持模式、数据库、YAML 配置、自动迁移、Admin gRPC 开关等配置。
-- CLI 新增 Linux 单文件构建：`npm run bundle:linux`，发布包为 `RanScheduler-0.2.2-linux-x64.tar.gz`。
-- `rs.env` 支持 Linux 的 `TMPDIR`，自动解压的引擎会补执行权限；Linux 进程停止支持 SIGTERM/SIGKILL。
+- CLI 新增 Linux 单文件构建：`npm run bundle:linux`；`rs.env` 支持 `TMPDIR` 和 Linux 进程组停止。
 - NuGet 包 `RanScheduler.Core` / `RanScheduler.Job` / `RanScheduler.SerilogProvider` 发布 `0.2.2`。
+- Release `0.2.2` 提供 Windows x64 zip 与 Linux x64 tar.gz。
 
 ### 修复
 
@@ -30,20 +30,13 @@
 - 项目、引擎和 CLI 版本号更新为 `0.2.1`。
 - Windows 单文件发布包更新到 `RanScheduler-0.2.1-win-x64.zip`。
 
-### 修复
-
-- `rs.exe` 启动时自动加载同目录的 `rs.env`，不再需要 `rs.cmd` / `start.cmd` / `status.cmd` / `stop.cmd` 四个包装脚本。
-- Release 包保留一个 `rs.env` 管理数据目录和临时目录，移除重复的环境设置脚本。
-- 单机配置 `single.example.yaml` 改名为 `single.yaml`；新增三节点集群默认配置 `config/cluster.yaml`。
-- Release 包不再附带 `THIRD-PARTY-NOTICES.md`。
-
 ## [0.2.0] - 2026-11-13
 
 ### 变更
 
 - 开源许可证由 MIT 变更为 **LGPL-3.0-or-later**：自本版本起，引擎、宿主与 CLI 按 LGPL-3.0-or-later
   发布；0.1.0 及更早版本以 MIT 发布，其授权不可撤销。第三方代码仍遵循原许可证
-  （见 `THIRD-PARTY-NOTICES.md`）。许可证全文见 `LICENSE`。
+  （见 `THIRD-PARTY-NOTICES.md`），企业版组件保持商业授权。合规说明见 `docs/licensing.md`。
 - CLI 命令延迟优化：引擎的 MySQL 连接超时在未显式配置时压到 5 秒（MySQL 默认 15 秒，
   数据库不可用时每次查询都干等，`rs status` 实测 8 秒才返回）；CLI 的 admin gRPC 调用加 8 秒
   截止并给出明确错误；`rs start` 用构建戳跳过无谓的 `dotnet build`（热启动 8.8s → 3.0s），
@@ -94,7 +87,7 @@
   `~/.ranscheduler/engine/0.1.0`（可用 `RANSCHEDULER_DATA_DIR` 覆盖），目标机不需要 .NET、SDK
   或仓库；不带 `--config` 时自动生成 memory 配置。实测首次启动 12.8 秒、缓存命中 4.0 秒。
 - CLI 安装路径补了 `npm run link` 与 `npm run rs -- <命令>` 两个脚本：
-  构建本身不会把 `rs` 装进 PATH，README 已明确"构建 + link"两步。
+  构建本身不会把 `rs` 装进 PATH，README 与 docs/cli-usage 已明确"构建 + link"两步。
 - `rs start` 的进度可见性：宿主构建改为异步 `spawn`（原来 `spawnSync` 阻塞事件循环，
   spinner 停住、界面像卡死），面板新增 `Building engine host` 阶段；实测 8.5 秒完成且各阶段逐项打勾。
 - monitor 的 Jobs 计数：Jobs 面板标题显示 `Active Jobs (N)`，底部状态栏常驻
@@ -124,7 +117,7 @@
 - 修复 `rs start` 忽略位置参数配置：`rs start config/single.yaml`（不带 `--config`）
   时参数被静默丢弃，打包版于是回落到默认 `memory.yaml`，现象是"给了 single.yaml 却以内存模式启动"。
   现在位置参数与 `--config`/`-c` 等价，`rs restart` 与 REPL 内的 `start` / `restart` 同样生效；
-  用法字符串与 README 一并更新。
+  用法字符串与 docs/cli-usage 一并更新。
 
 ## [0.1.0] - 2026-10
 
