@@ -18,6 +18,12 @@ examples\dll\bin\Release\net8.0\My.Jobs.dll
 
 `My.Jobs.csproj` 已经通过项目引用指向 `RanScheduler.IJob`，所以不需要额外装包。
 
+如果你不在仓库里写自己的 DLL 任务，可以直接新建类库并引用 NuGet 包：
+
+```powershell
+dotnet add package RanScheduler.Job --version 0.2.2
+```
+
 ## 2. 放到 DLL store
 
 单机模式会从引擎工作目录下的 `dll-store\node1\<程序集名>\` 查找。源码运行时工作目录是仓库根目录：

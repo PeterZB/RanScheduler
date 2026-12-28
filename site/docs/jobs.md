@@ -2,8 +2,6 @@
 
 一条任务由 Cron、任务类型和执行参数组成。所有类型都使用同一套 `rs task add` 入口，区别在 `--type` 和该类型专属参数。
 
-> 每种类型的完整创建、编译、触发和日志查看步骤见 [任务范例](job-examples.md)。
-
 ## Cron 表达式
 
 RanScheduler 使用 6 段 Cron：
@@ -55,9 +53,11 @@ rs task add --name hello --cron "0/10 * * * * ?"
 ```powershell
 rs task add --name hook --cron "0/30 * * * * ?" `
   --type http --url "https://example.com/hook" --method POST `
-  --headers "Content-Type: application/json" `
-  --body '{"event":"tick"}'
+  --headers '{\"Content-Type\":\"application/json\"}' `
+  --body '{\"event\":\"tick\"}'
 ```
+
+`--headers` 和 `--body` 里的 JSON 在 Windows PowerShell 5.1 下需要把内部双引号写成 `\"`；PowerShell 7 / bash 可以直接写原始 JSON。`--headers` 必须是 JSON 对象字符串，不能写成 `Key: Value`。
 
 认证参数：
 
@@ -85,6 +85,8 @@ rs task add --name hello-dll --cron "0/30 * * * * ?" `
 - DLL 以内容哈希命名存放在 DLL store；
 - 分布式模式下 Leader 负责把 DLL 提供给 Worker；
 - `--handler` 的格式必须是 `Namespace.Type::Method`。
+
+写自己的 DLL 任务时，可以直接引用 NuGet `RanScheduler.Job` 0.2.2，不必克隆引擎源码；仓库示例使用 `ProjectReference` 引用契约工程。
 
 如果日志报 `Dll file not found in remote store`，先检查上传的目录和引擎实际读取的存储目录是否一致。
 
