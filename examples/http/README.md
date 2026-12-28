@@ -36,10 +36,12 @@ rs task add --name http-hello --cron "0/30 * * * * ?" `
   --type http `
   --url "http://127.0.0.1:9099/hook" `
   --method POST `
-  --headers "Content-Type: application/json" `
-  --body '{"source":"ranscheduler","job":"http-hello"}' `
+  --headers '{\"Content-Type\":\"application/json\"}' `
+  --body '{\"source\":\"ranscheduler\",\"job\":\"http-hello\"}' `
   --timeout 30 --retry 1
 ```
+
+`--headers` 必须是 JSON 对象字符串，不能写成 `Content-Type: application/json`。Windows PowerShell 5.1 会吞掉原生参数内部的双引号，所以上面用了 `\"` 转义；PowerShell 7 / bash 可以直接写原始 JSON。
 
 带认证时可以追加：
 
